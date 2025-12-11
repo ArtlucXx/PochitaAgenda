@@ -1,0 +1,626 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <title>Panel - Clínica Veterinaria Pochita S.A.</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Montserrat:wght@300;400;600&display=swap');
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            min-height: 100vh;
+            font-family: 'Montserrat', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            color: #111;
+            background-image: url("https://i.pinimg.com/originals/54/6f/74/546f740782499be1e58c5fa9932e020e.gif");
+            background-size: cover;
+            background-position: center center;
+            background-attachment: fixed;
+            image-rendering: pixelated;
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        body::before {
+            content: "";
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.55);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .pixel-animals {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 1;
+            overflow: hidden;
+        }
+
+        .pixel-animals .animal {
+            position: absolute;
+            width: 130px;
+            height: 130px;
+            background-repeat: no-repeat;
+            background-size: contain;
+            background-position: center;
+            image-rendering: pixelated;
+            opacity: 0.95;
+        }
+
+        .animal-dog {
+            top: 68%;
+            left: -18%;
+            background-image: url("https://media3.giphy.com/media/68OprnDmGh2uQ3Ttmb/giphy.gif");
+            animation: move-right-1 34s linear infinite;
+        }
+
+        .animal-cat {
+            top: 18%;
+            left: 110%;
+            background-image: url("https://media.tenor.com/tQThay3xZ-oAAAAj/cat.gif");
+            animation: move-left-1 32s linear infinite;
+        }
+
+        .animal-dog2 {
+            top: 78%;
+            left: 110%;
+            background-image: url("https://i.gifer.com/ZHug.gif");
+            animation: move-left-2 38s linear infinite;
+        }
+
+        .animal-fox {
+            top: 30%;
+            left: -20%;
+            background-image: url("https://i.pinimg.com/originals/d3/ce/d9/d3ced9489ad92112ec192b9b0a157abb.gif");
+            animation: move-right-2 40s linear infinite;
+        }
+
+        .animal-sleep {
+            bottom: 6%;
+            right: 8%;
+            width: 140px;
+            height: 140px;
+            background-image: url("https://i.pinimg.com/originals/fe/da/27/feda271732fe7662bc6685bed264f77b.gif");
+            animation: float-sleep 6s ease-in-out infinite;
+        }
+
+        .animal-bird {
+            top: 5%;
+            right: -18%;
+            width: 120px;
+            height: 120px;
+            background-image: url("https://i.pinimg.com/originals/01/63/6c/01636c5434cd0462086620c60fdfec16.gif");
+            animation: move-left-3 36s linear infinite;
+        }
+
+        @keyframes move-right-1 {
+            0%   { transform: translateX(0); }
+            100% { transform: translateX(140vw); }
+        }
+
+        @keyframes move-right-2 {
+            0%   { transform: translateX(0); }
+            100% { transform: translateX(155vw); }
+        }
+
+        @keyframes move-left-1 {
+            0%   { transform: translateX(0); }
+            100% { transform: translateX(-140vw); }
+        }
+
+        @keyframes move-left-2 {
+            0%   { transform: translateX(0); }
+            100% { transform: translateX(-155vw); }
+        }
+
+        @keyframes move-left-3 {
+            0%   { transform: translateX(0); }
+            100% { transform: translateX(-150vw); }
+        }
+
+        @keyframes float-sleep {
+            0%,100% { transform: translateY(0); }
+            50%     { transform: translateY(-16px); }
+        }
+
+        .page-wrapper {
+            position: relative;
+            z-index: 2;
+            padding: 18px 4vw 40px;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 24px;
+        }
+
+        .logo-area {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .logo-square {
+            width: 72px;
+            height: 72px;
+            border-radius: 6px;
+            background: #ff5da2;
+            border: 4px solid #111;
+            box-shadow: 4px 4px 0 #111;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Press Start 2P', cursive;
+            font-size: 22px;
+        }
+
+        .logo-text {
+            font-family: 'Press Start 2P', cursive;
+            font-size: 15px;
+            line-height: 1.4;
+            text-transform: uppercase;
+            color: #f9fafb;
+        }
+
+        .logo-text small {
+            display: block;
+            font-family: 'Montserrat', sans-serif;
+            font-size: 11px;
+            text-transform: none;
+        }
+
+        .session-info {
+            text-align: right;
+            font-family: 'Press Start 2P', cursive;
+            font-size: 10px;
+            color: #e5e7eb;
+        }
+
+        .session-info span {
+            display: block;
+            font-family: 'Montserrat', sans-serif;
+            font-size: 11px;
+        }
+
+        .panel-header {
+            text-align: center;
+            margin: 18px 0 22px;
+            color: #f9fafb;
+        }
+
+        .panel-header h1 {
+            font-family: 'Press Start 2P', cursive;
+            font-size: 30px;
+            text-shadow: 0 4px 0 #000;
+            margin-bottom: 10px;
+        }
+
+        .panel-header p {
+            font-size: 14px;
+            max-width: 720px;
+            margin: 0 auto 14px;
+        }
+
+        .role-buttons {
+            display: inline-flex;
+            gap: 16px;
+            margin-top: 6px;
+        }
+
+        .role-btn {
+            display: inline-block;
+            padding: 10px 26px;
+            border-radius: 8px;
+            border: 3px solid #111;
+            box-shadow: 4px 4px 0 #111;
+            font-family: 'Press Start 2P', cursive;
+            font-size: 12px;
+            text-transform: uppercase;
+            text-decoration: none;
+            cursor: pointer;
+            transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+        }
+
+        .role-btn.recepcion {
+            background: #ff5da2;
+            color: #111;
+        }
+
+        .role-btn.veterinario {
+            background: #ffd913;
+            color: #111;
+        }
+
+        .role-btn:hover {
+            transform: translate(-2px, -2px) scale(1.03);
+            box-shadow: 6px 6px 0 #111;
+            filter: brightness(1.1);
+        }
+
+        .role-btn.role-active {
+            transform: translate(-2px, -2px) scale(1.03);
+            box-shadow: 6px 6px 0 #111;
+            filter: brightness(1.15);
+        }
+
+        .panel-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(280px, 340px));
+            gap: 26px 32px;
+            justify-content: center;
+            margin-top: 16px;
+        }
+
+        @media (max-width: 1024px) {
+            .panel-grid {
+                grid-template-columns: repeat(2, minmax(260px, 340px));
+            }
+        }
+
+        @media (max-width: 720px) {
+            header {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 10px;
+            }
+            .session-info {
+                text-align: left;
+            }
+            .panel-header h1 {
+                font-size: 24px;
+            }
+            .panel-grid {
+                grid-template-columns: minmax(260px, 1fr);
+            }
+        }
+
+        .panel-card {
+            background: #fdfdfd;
+            border-radius: 12px;
+            border: 4px solid #111;
+            box-shadow: 6px 6px 0 #111;
+            padding: 20px 20px 18px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            gap: 14px;
+            min-height: 210px;
+            position: relative;
+            overflow: hidden;
+            transition: transform 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+        }
+
+        .panel-card::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background-image:
+                linear-gradient(45deg, rgba(0,0,0,0.03) 25%, transparent 25%, transparent 50%, rgba(0,0,0,0.03) 50%, rgba(0,0,0,0.03) 75%, transparent 75%, transparent);
+            background-size: 12px 12px;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.18s ease;
+        }
+
+        .panel-card:hover {
+            transform: translate(-4px, -4px) scale(1.03);
+            box-shadow: 10px 10px 0 #111;
+            background: #ffffff;
+        }
+
+        .panel-card:hover::before {
+            opacity: 0.8;
+        }
+
+        .panel-card-icon {
+            width: 95px;
+            height: 95px;
+            border-radius: 12px;
+            background: #ffd913;
+            border: 4px solid #111;
+            box-shadow: 4px 4px 0 #111;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 4px;
+        }
+
+        .panel-card-icon .icon-emoji {
+            font-size: 46px;
+        }
+
+        .panel-card-title {
+            font-family: 'Press Start 2P', cursive;
+            font-size: 13px;
+            margin-bottom: 4px;
+        }
+
+        .panel-card-text {
+            font-size: 13px;
+            line-height: 1.5;
+        }
+
+        .panel-card a.card-link {
+            margin-top: 8px;
+            font-size: 11px;
+            font-family: 'Press Start 2P', cursive;
+            text-decoration: none;
+            text-transform: uppercase;
+            color: #111;
+            border-bottom: 2px dashed #111;
+        }
+
+        .panel-card a.card-link:hover {
+            opacity: 0.8;
+        }
+
+        footer {
+            margin-top: 34px;
+            text-align: center;
+            font-size: 11px;
+            font-family: 'Press Start 2P', cursive;
+            color: #e5e7eb;
+        }
+
+        footer span {
+            display: block;
+            margin-top: 4px;
+            font-family: 'Montserrat', sans-serif;
+            font-size: 11px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="pixel-animals">
+        <div class="animal animal-dog"></div>
+        <div class="animal animal-cat"></div>
+        <div class="animal animal-dog2"></div>
+        <div class="animal animal-fox"></div>
+        <div class="animal animal-sleep"></div>
+        <div class="animal animal-bird"></div>
+    </div>
+
+    <div class="page-wrapper">
+        <header>
+            <div class="logo-area">
+                <div class="logo-square">
+                    🐾
+                </div>
+                <div class="logo-text">
+                    Veterinaria Pochita
+                    <small>Sistema de Gestión</small>
+                </div>
+            </div>
+
+            <div class="session-info">
+                {% if usuario and usuario.is_authenticated %}
+                    SESIÓN ACTIVA
+                    <span>{{ usuario.get_full_name|default:usuario.username }}</span>
+                {% else %}
+                    MODO DEMO
+                    <span>Usuario demo</span>
+                {% endif %}
+            </div>
+        </header>
+
+        <section class="panel-header">
+            {% if rol == "RECEPCIONISTA" %}
+                <h1>PANEL RECEPCIÓN</h1>
+                <p>Opciones principales para gestionar la agenda de la clínica desde recepción.</p>
+            {% elif rol == "VETERINARIO" %}
+                <h1>PANEL VETERINARIO</h1>
+                <p>Herramientas para administrar tu disponibilidad, citas y fichas de pacientes.</p>
+            {% else %}
+                <h1>PANEL PRINCIPAL</h1>
+                <p>Selecciona un rol para administrar la agenda de la clínica.</p>
+            {% endif %}
+
+            <div class="role-buttons">
+                <a href="{% url 'agenda:inicio' %}?rol=RECEPCIONISTA"
+                   class="role-btn recepcion {% if rol == 'RECEPCIONISTA' %}role-active{% endif %}">
+                    Recepción
+                </a>
+
+                <a href="{% url 'agenda:inicio' %}?rol=VETERINARIO"
+                   class="role-btn veterinario {% if rol == 'VETERINARIO' %}role-active{% endif %}">
+                    Veterinario
+                </a>
+            </div>
+        </section>
+
+        <section class="panel-grid">
+            {% if rol == "RECEPCIONISTA" %}
+                <!-- HU001 -->
+                <article class="panel-card">
+                    <div class="panel-card-icon">
+                        <span class="icon-emoji">📅</span>
+                    </div>
+                    <h2 class="panel-card-title">Consulta Disponibilidad</h2>
+                    <p class="panel-card-text">
+                        Búsqueda de horarios disponibles por veterinario y fecha.
+                    </p>
+                    <a href="{% url 'agenda:buscar_disponibilidad' %}?rol={{ rol }}"
+                       class="card-link">Ingresar</a>
+                </article>
+
+                <!-- HU002 -->
+                <article class="panel-card">
+                    <div class="panel-card-icon">
+                        <span class="icon-emoji">🩺</span>
+                    </div>
+                    <h2 class="panel-card-title">Agendar Consulta</h2>
+                    <p class="panel-card-text">
+                        Selección de un bloque disponible para registrar una nueva cita.
+                    </p>
+                    <a href="{% url 'agenda:buscar_disponibilidad' %}?rol={{ rol }}"
+                       class="card-link">Ingresar</a>
+                </article>
+
+                <!-- HU003 -->
+                <article class="panel-card">
+                    <div class="panel-card-icon">
+                        <span class="icon-emoji">📋</span>
+                    </div>
+                    <h2 class="panel-card-title">Pacientes / Fichas</h2>
+                    <p class="panel-card-text">
+                        Registro y consulta de los datos básicos de las mascotas y sus tutores.
+                    </p>
+                    <a href="{% url 'pacientes:lista_pacientes' %}"
+                       class="card-link">Ingresar</a>
+                </article>
+
+                <!-- HU004 -->
+                <article class="panel-card">
+                    <div class="panel-card-icon">
+                        <span class="icon-emoji">❌</span>
+                    </div>
+                    <h2 class="panel-card-title">Cancelar Consulta</h2>
+                    <p class="panel-card-text">
+                        Lista de citas agendadas para cancelar o reprogramar bloques de atención.
+                    </p>
+                    <a href="{% url 'agenda:listar_citas' %}?rol={{ rol }}"
+                       class="card-link">Ingresar</a>
+                </article>
+
+                <!-- HU005 -->
+                <article class="panel-card">
+                    <div class="panel-card-icon">
+                        <span class="icon-emoji">⚠️</span>
+                    </div>
+                    <h2 class="panel-card-title">Sistema de Alertas</h2>
+                    <p class="panel-card-text">
+                        Notificaciones cuando un veterinario cancela horarios o bloques de atención.
+                    </p>
+                    <a href="{% url 'agenda:listar_alertas' %}?rol={{ rol }}"
+                       class="card-link">Ingresar</a>
+                </article>
+
+                <!-- HU006 -->
+                <article class="panel-card">
+                    <div class="panel-card-icon">
+                        <span class="icon-emoji">🔁</span>
+                    </div>
+                    <h2 class="panel-card-title">Replanificación</h2>
+                    <p class="panel-card-text">
+                        Ajuste de horarios cuando se cancelan bloques por parte del veterinario.
+                    </p>
+                    <a href="{% url 'agenda:replanificar_horarios' %}?rol={{ rol }}"
+                       class="card-link">Ingresar</a>
+                </article>
+
+                <!-- HU007 -->
+                <article class="panel-card">
+                    <div class="panel-card-icon">
+                        <span class="icon-emoji">📚</span>
+                    </div>
+                    <h2 class="panel-card-title">Disponibilidad Veterinario</h2>
+                    <p class="panel-card-text">
+                        Consulta y coordinación con el veterinario para cambiar bloques de disponibilidad.
+                    </p>
+                    <a href="{% url 'agenda:gestionar_disponibilidad' %}?rol={{ rol }}"
+                       class="card-link">Ingresar</a>
+                </article>
+            {% endif %}
+
+            {% if rol == "VETERINARIO" %}
+                <!-- ✅ HU008 ELIMINADO: Registrar Disponibilidad -->
+
+                <!-- HU009 -->
+                <article class="panel-card">
+                    <div class="panel-card-icon">
+                        <span class="icon-emoji">🧾</span>
+                    </div>
+                    <h2 class="panel-card-title">Fichas Clínicas</h2>
+                    <p class="panel-card-text">
+                        Actualización de antecedentes clínicos de los pacientes atendidos.
+                    </p>
+                    <a href="{% url 'pacientes:lista_pacientes' %}"
+                       class="card-link">Ingresar</a>
+                </article>
+
+                <!-- HU010 -->
+                <article class="panel-card">
+                    <div class="panel-card-icon">
+                        <span class="icon-emoji">🔎</span>
+                    </div>
+                    <h2 class="panel-card-title">Consultar Pacientes</h2>
+                    <p class="panel-card-text">
+                        Búsqueda de pacientes y revisión de sus antecedentes e historial.
+                    </p>
+                    <a href="{% url 'pacientes:lista_pacientes' %}"
+                       class="card-link">Ingresar</a>
+                </article>
+
+                <!-- HU011 -->
+                <article class="panel-card">
+                    <div class="panel-card-icon">
+                        <span class="icon-emoji">⛔</span>
+                    </div>
+                    <h2 class="panel-card-title">Bloquear Horarios</h2>
+                    <p class="panel-card-text">
+                        Bloqueo de bloques de atención cuando no podrás atender en un horario.
+                    </p>
+                    <a href="{% url 'agenda:gestionar_disponibilidad' %}?rol={{ rol }}"
+                       class="card-link">Ingresar</a>
+                </article>
+
+                <!-- HU012 -->
+                <article class="panel-card">
+                    <div class="panel-card-icon">
+                        <span class="icon-emoji">🕒</span>
+                    </div>
+                    <h2 class="panel-card-title">Modificar Disponibilidad</h2>
+                    <p class="panel-card-text">
+                        Agregar o quitar bloques disponibles en tu agenda personal.
+                    </p>
+                    <a href="{% url 'agenda:modificar_disponibilidad' %}?rol={{ rol }}"
+                       class="card-link">Ingresar</a>
+                </article>
+
+                <!-- HU013 -->
+                <article class="panel-card">
+                    <div class="panel-card-icon">
+                        <span class="icon-emoji">💊</span>
+                    </div>
+                    <h2 class="panel-card-title">Recetas Médicas</h2>
+                    <p class="panel-card-text">
+                        Creación de recetas de medicamentos y exámenes para impresión y entrega.
+                    </p>
+                    <a href="#" class="card-link">Próximamente</a>
+                </article>
+
+                <!-- Extra: Mis citas -->
+                <article class="panel-card">
+                    <div class="panel-card-icon">
+                        <span class="icon-emoji">📑</span>
+                    </div>
+                    <h2 class="panel-card-title">Mis Citas</h2>
+                    <p class="panel-card-text">
+                        Revisión de las citas agendadas en los distintos bloques de tu agenda.
+                    </p>
+                    <a href="{% url 'agenda:listar_citas' %}?rol={{ rol }}"
+                       class="card-link">Ingresar</a>
+                </article>
+            {% endif %}
+        </section>
+
+        <footer>
+            CLÍNICA VETERINARIA POCHITA S.A.
+            <span>Sistema de Gestión Integral - Panel de Roles</span>
+        </footer>
+    </div>
+</body>
+</html>

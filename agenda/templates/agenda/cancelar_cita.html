@@ -1,0 +1,40 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <title>Cancelar Cita – Clínica Pochita</title>
+    <style>
+        body{margin:0;font-family:'Segoe UI',Tahoma,sans-serif;background:#020617;color:#e5e7eb;}
+        header{background:#02091a;padding:16px 32px;display:flex;justify-content:space-between;}
+        main{max-width:700px;margin:32px auto;padding:0 32px;}
+        .card{background:#0f172a;border-radius:12px;padding:20px;border:1px solid #1f2937;}
+        textarea{
+            width:100%;min-height:80px;padding:8px 10px;margin-bottom:12px;
+            border-radius:8px;border:1px solid #1f2937;background:#020617;color:#e5e7eb;font-size:13px;
+        }
+        button{padding:10px 16px;border-radius:8px;border:none;background:#ef4444;color:white;font-weight:600;cursor:pointer;}
+        a.back{color:#9ca3af;font-size:13px;text-decoration:none;}
+    </style>
+</head>
+<body>
+<header>
+    <div>Cancelar Cita</div>
+    <div>{% if usuario %}{{ usuario.get_full_name|default:usuario.username }} · {{ rol }}{% endif %}</div>
+</header>
+
+<main>
+    <a href="{% url 'agenda:listar_citas' %}" class="back">← Volver a listado de citas</a>
+    <div class="card" style="margin-top:12px;">
+        <p style="font-size:13px;margin-bottom:10px;">
+            Cita de <strong>{{ bloque.paciente }}</strong> el {{ bloque.fecha }} a las {{ bloque.hora_inicio }}.
+        </p>
+        <form method="post">
+            {% csrf_token %}
+            {{ form.as_p }}
+            <button type="submit">Confirmar cancelación</button>
+        </form>
+    </div>
+</main>
+</body>
+</html>

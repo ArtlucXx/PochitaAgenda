@@ -1,0 +1,219 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <title>Modificar disponibilidad - Veterinaria Pochita</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Montserrat:wght@300;400;600&display=swap');
+
+        *{margin:0;padding:0;box-sizing:border-box;}
+
+        body{
+            min-height:100vh;
+            font-family:'Montserrat',system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+            background-image:url("https://i.pinimg.com/originals/54/6f/74/546f740782499be1e58c5fa9932e020e.gif");
+            background-size:cover;
+            background-position:center;
+            background-attachment:fixed;
+            image-rendering:pixelated;
+            color:#111;
+        }
+
+        body::before{
+            content:"";
+            position:fixed;
+            inset:0;
+            background:rgba(15,23,42,0.6);
+            z-index:0;
+        }
+
+        .page{
+            position:relative;
+            z-index:1;
+            padding:20px 4vw 40px;
+        }
+
+        h1{
+            font-family:'Press Start 2P',cursive;
+            font-size:24px;
+            color:#f9fafb;
+            text-shadow:0 4px 0 #000;
+            margin-bottom:10px;
+        }
+
+        p.subtitle{
+            color:#e5e7eb;
+            max-width:720px;
+            margin-bottom:20px;
+        }
+
+        .panel{
+            background:#f9fafb;
+            border-radius:12px;
+            border:4px solid #111;
+            box-shadow:6px 6px 0 #111;
+            padding:18px 20px 20px;
+            margin-bottom:24px;
+        }
+
+        .panel-title{
+            font-family:'Press Start 2P',cursive;
+            font-size:14px;
+            margin-bottom:10px;
+        }
+
+        form .row{
+            display:flex;
+            flex-wrap:wrap;
+            gap:10px;
+            margin-bottom:10px;
+        }
+
+        form label{
+            font-size:13px;
+            font-weight:600;
+        }
+
+        form input, form select{
+            padding:6px 8px;
+            border-radius:6px;
+            border:2px solid #111;
+            font-size:13px;
+        }
+
+        button{
+            margin-top:8px;
+            padding:8px 16px;
+            border-radius:8px;
+            border:3px solid #111;
+            background:#ffd913;
+            font-family:'Press Start 2P',cursive;
+            font-size:11px;
+            cursor:pointer;
+            box-shadow:4px 4px 0 #111;
+        }
+
+        button:hover{
+            transform:translate(-2px,-2px);
+            box-shadow:6px 6px 0 #111;
+        }
+
+        table{
+            width:100%;
+            border-collapse:collapse;
+            font-size:13px;
+        }
+
+        th,td{
+            border-bottom:1px solid #ddd;
+            padding:6px 4px;
+            text-align:left;
+        }
+
+        th{
+            background:#e5e7eb;
+        }
+
+        .checkbox-col{
+            text-align:center;
+        }
+
+        a.back-link{
+            display:inline-block;
+            margin-top:10px;
+            font-family:'Press Start 2P',cursive;
+            font-size:11px;
+            color:#f9fafb;
+            text-decoration:none;
+            border-bottom:2px dashed #f9fafb;
+        }
+    </style>
+</head>
+<body>
+<div class="page">
+    <h1>Modificar Disponibilidad</h1>
+    <p class="subtitle">
+        Agrega nuevos bloques disponibles o quita bloques existentes de tu agenda personal.
+    </p>
+
+    <!-- Panel: agregar nuevos bloques -->
+    <div class="panel">
+        <div class="panel-title">Agregar nuevos bloques</div>
+        <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="accion" value="agregar">
+            <div class="row">
+                <div>
+                    <label for="id_fecha">Fecha</label><br>
+                    {{ form.fecha }}
+                </div>
+                <div>
+                    <label for="id_hora_inicio">Hora inicio</label><br>
+                    {{ form.hora_inicio }}
+                </div>
+                <div>
+                    <label for="id_hora_fin">Hora fin</label><br>
+                    {{ form.hora_fin }}
+                </div>
+                <div>
+                    <label for="id_duracion_bloque">Duración bloque (min)</label><br>
+                    {{ form.duracion_bloque }}
+                </div>
+            </div>
+            <button type="submit">Agregar bloques</button>
+        </form>
+    </div>
+
+    <!-- Panel: quitar bloques existentes -->
+    <div class="panel">
+        <div class="panel-title">Quitar bloques existentes</div>
+
+        {% if bloques %}
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="accion" value="quitar">
+                <table>
+                    <thead>
+                        <tr>
+                            <th class="checkbox-col">Quitar</th>
+                            <th>Fecha</th>
+                            <th>Hora inicio</th>
+                            <th>Hora fin</th>
+                            <th>Estado</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for b in bloques %}
+                            <tr>
+                                <td class="checkbox-col">
+                                    {% if b.estado == "disponible" %}
+                                        <input type="checkbox"
+                                               name="bloques_seleccionados"
+                                               value="{{ b.id }}">
+                                    {% else %}
+                                        -
+                                    {% endif %}
+                                </td>
+                                <td>{{ b.fecha }}</td>
+                                <td>{{ b.hora_inicio }}</td>
+                                <td>{{ b.hora_fin }}</td>
+                                <td>{{ b.get_estado_display|default:b.estado }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                <button type="submit">Quitar bloques seleccionados</button>
+            </form>
+        {% else %}
+            <p>No tienes bloques futuros configurados en tu agenda.</p>
+        {% endif %}
+    </div>
+
+    <a href="{% url 'agenda:inicio' %}?rol=VETERINARIO" class="back-link">
+        Volver al panel veterinario
+    </a>
+</div>
+</body>
+</html>

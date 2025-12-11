@@ -1,0 +1,549 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <title>Pacientes registrados | Clínica Veterinaria Pochita S.A.</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Montserrat:wght@300;400;600&display=swap');
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        /* =========================
+           FONDO PIXEL COMO TU PANEL
+           ========================= */
+        body {
+            min-height: 100vh;
+            font-family: 'Montserrat', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            color: #111;
+            background-image: url("https://i.pinimg.com/originals/54/6f/74/546f740782499be1e58c5fa9932e020e.gif");
+            background-size: cover;
+            background-position: center center;
+            background-attachment: fixed;
+            image-rendering: pixelated;
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        body::before {
+            content: "";
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.58);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        /* =========================
+           ANIMALES PIXEL (IGUAL BASE)
+           ========================= */
+        .pixel-animals {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 1;
+            overflow: hidden;
+        }
+        .pixel-animals .animal {
+            position: absolute;
+            width: 120px;
+            height: 120px;
+            background-repeat: no-repeat;
+            background-size: contain;
+            background-position: center;
+            image-rendering: pixelated;
+            opacity: 0.95;
+        }
+        .animal-dog {
+            top: 70%;
+            left: -18%;
+            background-image: url("https://media3.giphy.com/media/68OprnDmGh2uQ3Ttmb/giphy.gif");
+            animation: move-right-1 34s linear infinite;
+        }
+        .animal-cat {
+            top: 18%;
+            left: 110%;
+            background-image: url("https://media.tenor.com/tQThay3xZ-oAAAAj/cat.gif");
+            animation: move-left-1 32s linear infinite;
+        }
+        .animal-fox {
+            top: 30%;
+            left: -20%;
+            background-image: url("https://i.pinimg.com/originals/d3/ce/d9/d3ced9489ad92112ec192b9b0a157abb.gif");
+            animation: move-right-2 40s linear infinite;
+        }
+        .animal-bird {
+            top: 6%;
+            right: -18%;
+            width: 110px;
+            height: 110px;
+            background-image: url("https://i.pinimg.com/originals/01/63/6c/01636c5434cd0462086620c60fdfec16.gif");
+            animation: move-left-3 36s linear infinite;
+        }
+        @keyframes move-right-1 { 0%{transform:translateX(0)} 100%{transform:translateX(140vw)} }
+        @keyframes move-right-2 { 0%{transform:translateX(0)} 100%{transform:translateX(155vw)} }
+        @keyframes move-left-1  { 0%{transform:translateX(0)} 100%{transform:translateX(-140vw)} }
+        @keyframes move-left-3  { 0%{transform:translateX(0)} 100%{transform:translateX(-150vw)} }
+
+        /* =========================
+           WRAPPER
+           ========================= */
+        .page-wrapper {
+            position: relative;
+            z-index: 2;
+            padding: 16px 3.5vw 40px;
+        }
+
+        /* =========================
+           BARRA SUPERIOR SIMPLE
+           ========================= */
+        .topbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 14px;
+        }
+
+        .back-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 14px;
+            border-radius: 999px;
+            border: 3px solid #111;
+            box-shadow: 4px 4px 0 #111;
+            background: #0b1222;
+            color: #f9fafb;
+            text-decoration: none;
+            font-family: 'Press Start 2P', cursive;
+            font-size: 9px;
+            transition: transform .15s ease, box-shadow .15s ease, filter .15s ease;
+        }
+        .back-pill:hover {
+            transform: translate(-2px, -2px);
+            box-shadow: 6px 6px 0 #111;
+            filter: brightness(1.08);
+        }
+
+        .title-chip {
+            padding: 8px 14px;
+            border-radius: 999px;
+            border: 3px solid #111;
+            box-shadow: 4px 4px 0 #111;
+            background: #0b1222;
+            color: #f9fafb;
+            font-family: 'Press Start 2P', cursive;
+            font-size: 9px;
+        }
+
+        /* =========================
+           CONTENEDOR PRINCIPAL
+           ========================= */
+        .panel-card {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: #fdfdfd;
+            border-radius: 14px;
+            border: 4px solid #111;
+            box-shadow: 8px 8px 0 #111;
+            overflow: hidden;
+        }
+
+        .panel-head {
+            padding: 18px 20px 14px;
+            background: linear-gradient(180deg, #0f3b2a, #0b2f22);
+            color: #f9fafb;
+            border-bottom: 3px solid #111;
+        }
+
+        .panel-head h1 {
+            font-family: 'Press Start 2P', cursive;
+            font-size: 18px;
+            letter-spacing: 0.06em;
+            text-shadow: 0 3px 0 #000;
+            margin-bottom: 6px;
+        }
+
+        .panel-head p {
+            font-size: 12.5px;
+            opacity: .95;
+        }
+
+        .panel-body {
+            padding: 18px 20px 22px;
+        }
+
+        /* =========================
+           FILTROS
+           ========================= */
+        .filters {
+            background: #0b1222;
+            border: 3px solid #111;
+            box-shadow: 4px 4px 0 #111;
+            border-radius: 12px;
+            padding: 14px;
+            color: #f9fafb;
+            margin-bottom: 14px;
+        }
+
+        .filters-grid {
+            display: grid;
+            grid-template-columns: 2.2fr 1fr 1fr auto;
+            gap: 10px 12px;
+            align-items: end;
+        }
+
+        @media (max-width: 980px) {
+            .filters-grid {
+                grid-template-columns: 1fr 1fr;
+            }
+        }
+        @media (max-width: 520px) {
+            .filters-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .field {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .field label {
+            font-family: 'Press Start 2P', cursive;
+            font-size: 8.5px;
+            letter-spacing: .06em;
+            text-transform: uppercase;
+        }
+
+        .search-input,
+        .date-input {
+            width: 100%;
+            padding: 10px 11px;
+            border-radius: 10px;
+            border: 3px solid #111;
+            background: #050914;
+            color: #f9fafb;
+            font-size: 12px;
+            outline: none;
+            box-shadow: 3px 3px 0 #111;
+        }
+
+        /* Contenedor fecha + emoji */
+        .date-row {
+            display: grid;
+            grid-template-columns: 1fr 42px;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .calendar-btn {
+            height: 40px;
+            border-radius: 10px;
+            border: 3px solid #111;
+            box-shadow: 3px 3px 0 #111;
+            background: #22c55e;
+            color: #111;
+            font-size: 18px;
+            cursor: pointer;
+            transition: transform .12s ease, filter .12s ease, box-shadow .12s ease;
+        }
+
+        .calendar-btn:hover {
+            transform: translate(-1px, -1px);
+            box-shadow: 4px 4px 0 #111;
+            filter: brightness(1.07);
+        }
+
+        .btn-filter {
+            height: 40px;
+            padding: 0 18px;
+            border-radius: 10px;
+            border: 3px solid #111;
+            box-shadow: 4px 4px 0 #111;
+            background: #38bdf8;
+            color: #111;
+            font-family: 'Press Start 2P', cursive;
+            font-size: 9.5px;
+            text-transform: uppercase;
+            cursor: pointer;
+        }
+
+        .btn-create {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 14px;
+            border-radius: 10px;
+            border: 3px solid #111;
+            box-shadow: 4px 4px 0 #111;
+            background: #22c55e;
+            color: #111;
+            font-family: 'Press Start 2P', cursive;
+            font-size: 9.5px;
+            text-decoration: none;
+            margin: 6px 0 14px;
+        }
+
+        /* =========================
+           TABLA BONITA
+           ========================= */
+        .table-wrap {
+            overflow: auto;
+            border-radius: 12px;
+            border: 3px solid #111;
+            box-shadow: 4px 4px 0 #111;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 860px;
+            background: #0b1222;
+            color: #f9fafb;
+        }
+
+        thead th {
+            position: sticky;
+            top: 0;
+            background: linear-gradient(180deg, #102a4c, #091a33);
+            color: #f9fafb;
+            font-family: 'Press Start 2P', cursive;
+            font-size: 8.5px;
+            letter-spacing: .06em;
+            text-transform: uppercase;
+            padding: 12px 10px;
+            border-bottom: 3px solid #111;
+            z-index: 1;
+        }
+
+        tbody td {
+            padding: 10px 10px;
+            font-size: 12px;
+            border-bottom: 1px solid rgba(255,255,255,0.06);
+            vertical-align: middle;
+        }
+
+        tbody tr:nth-child(odd) {
+            background: rgba(255,255,255,0.02);
+        }
+
+        tbody tr:hover {
+            background: rgba(34,197,94,0.12);
+        }
+
+        .muted {
+            opacity: .75;
+            font-size: 11px;
+        }
+
+        .actions a {
+            font-family: 'Press Start 2P', cursive;
+            font-size: 9px;
+            text-decoration: none;
+            margin-right: 10px;
+        }
+
+        .link-view {
+            color: #38bdf8;
+            border-bottom: 2px dashed rgba(56,189,248,0.8);
+        }
+
+        .link-edit {
+            color: #f87171;
+            border-bottom: 2px dashed rgba(248,113,113,0.8);
+        }
+
+        .count-line {
+            font-size: 11px;
+            color: #0b1222;
+            background: #e5e7eb;
+            display: inline-block;
+            padding: 6px 10px;
+            border-radius: 8px;
+            border: 3px solid #111;
+            box-shadow: 3px 3px 0 #111;
+            margin-bottom: 10px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="pixel-animals">
+        <div class="animal animal-dog"></div>
+        <div class="animal animal-cat"></div>
+        <div class="animal animal-fox"></div>
+        <div class="animal animal-bird"></div>
+    </div>
+
+    <div class="page-wrapper">
+
+        <div class="topbar">
+            <a class="back-pill" href="{% url 'agenda:inicio' %}?rol={{ request.GET.rol }}">
+                ← Volver al panel
+            </a>
+            <span class="title-chip">
+                HU003 · HU009 · HU010 — Gestión de fichas de pacientes
+            </span>
+        </div>
+
+        <section class="panel-card">
+
+            <div class="panel-head">
+                <h1>Pacientes registrados</h1>
+                <p>
+                    Filtra por nombre y rango de fechas para consultar las fichas de pacientes.
+                    <strong>(Recepción y Veterinario)</strong>
+                </p>
+            </div>
+
+            <div class="panel-body">
+
+                <form method="get" class="filters">
+                    <div class="filters-grid">
+
+                        <div class="field">
+                            <label>Nombre o parte del nombre</label>
+                            <input
+                                class="search-input"
+                                type="text"
+                                name="q"
+                                value="{{ request.GET.q|default:'' }}"
+                                placeholder="Buscar por nombre de mascota o dueño..."
+                            >
+                        </div>
+
+                        <div class="field">
+                            <label>Desde fecha de registro</label>
+                            <div class="date-row">
+                                <input
+                                    id="desdeInput"
+                                    class="date-input"
+                                    type="date"
+                                    name="desde"
+                                    value="{{ request.GET.desde|default:'' }}"
+                                >
+                                <button
+                                    type="button"
+                                    class="calendar-btn"
+                                    data-target="desdeInput"
+                                    title="Abrir calendario"
+                                >📅</button>
+                            </div>
+                        </div>
+
+                        <div class="field">
+                            <label>Hasta fecha de registro</label>
+                            <div class="date-row">
+                                <input
+                                    id="hastaInput"
+                                    class="date-input"
+                                    type="date"
+                                    name="hasta"
+                                    value="{{ request.GET.hasta|default:'' }}"
+                                >
+                                <button
+                                    type="button"
+                                    class="calendar-btn"
+                                    data-target="hastaInput"
+                                    title="Abrir calendario"
+                                >📅</button>
+                            </div>
+                        </div>
+
+                        <div class="field">
+                            <label>&nbsp;</label>
+                            <button class="btn-filter" type="submit">Filtrar</button>
+                        </div>
+
+                    </div>
+                </form>
+
+                <a class="btn-create" href="{% url 'pacientes:crear_paciente' %}">
+                    ➕ Crear nueva ficha de paciente
+                </a>
+
+                <div class="count-line">
+                    Pacientes encontrados:
+                    <strong>{{ pacientes|length }}</strong>
+                </div>
+
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Fecha de ingreso</th>
+                                <th>Nombre</th>
+                                <th>Tipo / Raza</th>
+                                <th>Dueño</th>
+                                <th>Contacto</th>
+                                <th>Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for p in pacientes %}
+                                <tr>
+                                    <td>
+                                        {% if p.creado_en %}
+                                            {{ p.creado_en|date:"d-m-Y H:i" }}
+                                        {% else %}
+                                            <span class="muted">—</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>{{ p.nombre }}</td>
+                                    <td>
+                                        {{ p.tipo|default:"—" }}
+                                        {% if p.raza %} / {{ p.raza }}{% endif %}
+                                    </td>
+                                    <td>{{ p.dueno|default:"—" }}</td>
+                                    <td>{{ p.contacto|default:"—" }}</td>
+                                    <td class="actions">
+                                        <a class="link-view" href="{% url 'pacientes:ver_paciente' p.id %}">
+                                            Ver ficha
+                                        </a>
+                                        <a class="link-edit" href="{% url 'pacientes:editar_paciente' p.id %}">
+                                            Editar
+                                        </a>
+                                    </td>
+                                </tr>
+                            {% empty %}
+                                <tr>
+                                    <td colspan="6" class="muted" style="padding: 16px;">
+                                        No hay pacientes registrados con estos filtros.
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+            </div>
+        </section>
+    </div>
+
+    <script>
+        // Botones 📅 para abrir calendario nativo
+        document.querySelectorAll(".calendar-btn").forEach(btn => {
+            btn.addEventListener("click", () => {
+                const targetId = btn.getAttribute("data-target");
+                const input = document.getElementById(targetId);
+                if (!input) return;
+
+                // Chrome/Edge modernos soportan showPicker()
+                if (typeof input.showPicker === "function") {
+                    input.showPicker();
+                } else {
+                    // Fallback: focus + click
+                    input.focus();
+                    input.click();
+                }
+            });
+        });
+    </script>
+
+</body>
+</html>

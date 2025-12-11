@@ -1,0 +1,682 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <title>Crear ficha de paciente – Clínica Pochita</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Montserrat:wght@300;400;600&display=swap');
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            min-height: 100vh;
+            font-family: 'Montserrat', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            color: #e5e7eb;
+            background-image: url("https://i.pinimg.com/originals/54/6f/74/546f740782499be1e58c5fa9932e020e.gif");
+            background-size: cover;
+            background-position: center center;
+            background-attachment: fixed;
+            image-rendering: pixelated;
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        body::before {
+            content: "";
+            position: fixed;
+            inset: 0;
+            background: radial-gradient(circle at top, rgba(15,23,42,0.88) 0, rgba(15,23,42,0.93) 40%, rgba(15,23,42,0.97) 100%);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        /* ANIMALES PIXELADOS */
+        .pixel-animals {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 1;
+            overflow: hidden;
+        }
+
+        .pixel-animals .animal {
+            position: absolute;
+            width: 120px;
+            height: 120px;
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: center;
+            image-rendering: pixelated;
+            opacity: 0.95;
+        }
+
+        .animal-1 {
+            top: 12%;
+            left: -20%;
+            background-image: url("https://media3.giphy.com/media/68OprnDmGh2uQ3Ttmb/giphy.gif");
+            animation: animal-horizontal-1 40s linear infinite;
+        }
+        .animal-2 {
+            top: 65%;
+            left: -25%;
+            background-image: url("https://i.pinimg.com/originals/d3/ce/d9/d3ced9489ad92112ec192b9b0a157abb.gif");
+            animation: animal-horizontal-2 45s linear infinite;
+        }
+        .animal-3 {
+            top: 30%;
+            left: -18%;
+            background-image: url("https://media.tenor.com/tQThay3xZ-oAAAAj/cat.gif");
+            animation: animal-horizontal-3 38s linear infinite;
+        }
+        .animal-4 {
+            top: 78%;
+            left: -22%;
+            background-image: url("https://i.pinimg.com/originals/fe/da/27/feda271732fe7662bc6685bed264f77b.gif");
+            animation: animal-horizontal-2 50s linear infinite;
+        }
+        .animal-5 {
+            top: 8%;
+            left: -18%;
+            background-image: url("https://i.gifer.com/ZHug.gif");
+            animation: animal-horizontal-1 55s linear infinite;
+        }
+        .animal-6 {
+            top: 45%;
+            left: -20%;
+            background-image: url("https://i.pinimg.com/originals/01/63/6c/01636c5434cd0462086620c60fdfec16.gif");
+            animation: animal-horizontal-3 48s linear infinite;
+        }
+
+        @keyframes animal-horizontal-1 {
+            0%   { transform: translateX(0); }
+            100% { transform: translateX(150vw); }
+        }
+        @keyframes animal-horizontal-2 {
+            0%   { transform: translateX(0); }
+            100% { transform: translateX(150vw); }
+        }
+        @keyframes animal-horizontal-3 {
+            0%   { transform: translateX(0); }
+            100% { transform: translateX(150vw); }
+        }
+
+        /* LAYOUT GENERAL */
+        .page-wrapper {
+            position: relative;
+            z-index: 2;
+            padding: 16px 4vw 40px;
+        }
+
+        .top-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+
+        .back-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 18px;
+            border-radius: 999px;
+            border: 3px solid #020617;
+            font-size: 11px;
+            font-family: 'Press Start 2P', cursive;
+            text-decoration: none;
+            color: #fef3c7;
+            background: #0b1120;
+            box-shadow: 4px 4px 0 #000;
+            transition: transform .15s ease, box-shadow .15s ease, background .15s ease;
+        }
+
+        .back-link:hover {
+            transform: translate(-2px, -2px);
+            box-shadow: 6px 6px 0 #000;
+            background: #1d4ed8;
+        }
+
+        .top-bar-sub {
+            font-size: 11px;
+            color: #9ca3af;
+            text-align: right;
+        }
+
+        /* TARJETA FORMULARIO */
+        .card {
+            max-width: 1200px;
+            margin: 0 auto;
+            margin-top: 10px;
+            border-radius: 24px;
+            border: 1px solid rgba(148,163,184,0.6);
+            box-shadow: 0 24px 40px rgba(0,0,0,0.7);
+            background:
+                radial-gradient(circle at top left, rgba(22,163,74,0.30), transparent 60%),
+                radial-gradient(circle at top right, rgba(59,130,246,0.30), transparent 65%),
+                rgba(15,23,42,0.96);
+            padding: 22px 28px 26px;
+            backdrop-filter: blur(12px);
+        }
+
+        .card-header {
+            margin-bottom: 16px;
+        }
+
+        .card-header h1 {
+            font-family: 'Press Start 2P', cursive;
+            font-size: 20px;
+            margin-bottom: 6px;
+            text-shadow: 0 3px 0 #000;
+        }
+
+        .card-header p {
+            font-size: 13px;
+            color: #cbd5f5;
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 14px 24px;
+            margin-top: 10px;
+        }
+
+        .form-field {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            font-size: 12px;
+        }
+
+        .form-field.full-row {
+            grid-column: 1 / -1;
+        }
+
+        .form-field label {
+            font-weight: 700;
+            color: #f9fafb;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-family: 'Press Start 2P', cursive;
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: .03em;
+        }
+
+        .form-field label .icon {
+            font-size: 13px;
+        }
+
+        .field-input,
+        .field-select,
+        .field-textarea {
+            width: 100%;
+            border-radius: 10px;
+            border: 3px solid #020617;
+            background: #020617;
+            color: #e5e7eb;
+            font-size: 13px;
+            padding: 8px 10px;
+            box-shadow: 4px 4px 0 #000;
+            outline: none;
+        }
+
+        .field-input::placeholder,
+        .field-textarea::placeholder {
+            color: #9ca3af;
+        }
+
+        .field-select {
+            appearance: none;
+            -webkit-appearance: none;
+            -moz-appearance: none;
+            background-image: linear-gradient(45deg, transparent 50%, #e5e7eb 50%), 
+                              linear-gradient(135deg, #e5e7eb 50%, transparent 50%);
+            background-position: calc(100% - 16px) 12px, calc(100% - 11px) 12px;
+            background-size: 5px 5px, 5px 5px;
+            background-repeat: no-repeat;
+        }
+
+        .field-textarea {
+            min-height: 140px;
+            resize: vertical;
+        }
+
+        .field-help {
+            font-size: 11px;
+            color: #9ca3af;
+            margin-top: 2px;
+        }
+
+        .form-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 16px;
+            margin-top: 18px;
+        }
+
+        .btn-primary,
+        .btn-secondary {
+            padding: 10px 22px;
+            border-radius: 999px;
+            border: 3px solid #020617;
+            font-family: 'Press Start 2P', cursive;
+            font-size: 11px;
+            cursor: pointer;
+            box-shadow: 4px 4px 0 #000;
+            text-transform: uppercase;
+            letter-spacing: .03em;
+        }
+
+        .btn-primary {
+            background: #22c55e;
+            color: #022c22;
+        }
+
+        .btn-secondary {
+            background: #0f172a;
+            color: #e5e7eb;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .btn-primary:hover,
+        .btn-secondary:hover {
+            filter: brightness(1.05);
+            transform: translate(-1px, -1px);
+        }
+
+        @media (max-width: 900px) {
+            .card {
+                padding: 16px 14px 20px;
+            }
+
+            .form-grid {
+                grid-template-columns: minmax(0, 1fr);
+            }
+
+            .form-field.full-row {
+                grid-column: auto;
+            }
+
+            .form-actions {
+                flex-direction: column;
+            }
+
+            .form-actions button,
+            .form-actions a {
+                width: 100%;
+                text-align: center;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ANIMALES PIXELADOS -->
+    <div class="pixel-animals">
+        <div class="animal animal-1"></div>
+        <div class="animal animal-2"></div>
+        <div class="animal animal-3"></div>
+        <div class="animal animal-4"></div>
+        <div class="animal animal-5"></div>
+        <div class="animal animal-6"></div>
+    </div>
+
+    <div class="page-wrapper">
+        <div class="top-bar">
+            <a href="{% url 'pacientes:lista_pacientes' %}?rol={{ rol|default:'DEMO' }}" class="back-link">
+                ⬅ Volver a la lista de pacientes
+            </a>
+            <div class="top-bar-sub">
+                HU003 · HU008 · HU009 – Registro y ficha clínica
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <h1>Crear ficha de paciente</h1>
+                <p>
+                    Registra los datos básicos de la mascota y de su responsable para poder agendar y llevar su historial clínico.
+                </p>
+            </div>
+
+            <form method="post" novalidate>
+                {% csrf_token %}
+                <input type="hidden" name="rol" value="{{ rol|default:'DEMO' }}">
+
+                <div class="form-grid">
+
+                    <!-- NOMBRE MASCOTA -->
+                    <div class="form-field">
+                        <label for="id_nombre">
+                            <span class="icon">🐾</span> Nombre de la mascota
+                        </label>
+                        <input
+                            id="id_nombre"
+                            class="field-input"
+                            type="text"
+                            name="nombre"
+                            required
+                            maxlength="100"
+                            pattern="[A-Za-zÁÉÍÓÚáéíóúÑñ\\s]{2,100}"
+                            title="Solo letras y espacios, mínimo 2 caracteres."
+                            placeholder="Nombre de la mascota"
+                            value="{{ form.nombre.value|default_if_none:'' }}"
+                        >
+                    </div>
+
+                    <!-- TIPO ANIMAL -->
+                    <div class="form-field">
+                        <label for="id_tipo_mascota">
+                            <span class="icon">🦴</span> Tipo de animal
+                        </label>
+                        <input
+                            id="id_tipo_mascota"
+                            class="field-input"
+                            type="text"
+                            name="tipo_mascota"
+                            required
+                            maxlength="50"
+                            pattern="[A-Za-zÁÉÍÓÚáéíóúÑñ\\s]{2,50}"
+                            title="Solo letras y espacios."
+                            placeholder="Perro, gato, ave..."
+                            value="{{ form.tipo_mascota.value|default_if_none:'' }}"
+                        >
+                    </div>
+
+                    <!-- SEXO -->
+                    <div class="form-field">
+                        <label for="id_sexo">
+                            <span class="icon">⚧</span> Sexo
+                        </label>
+                        <select
+                            id="id_sexo"
+                            class="field-select"
+                            name="sexo"
+                            required
+                        >
+                            <option value="">------</option>
+                            <option value="Macho"  {% if form.sexo.value == "Macho" %}selected{% endif %}>Macho</option>
+                            <option value="Hembra" {% if form.sexo.value == "Hembra" %}selected{% endif %}>Hembra</option>
+                            <option value="Otro"   {% if form.sexo.value == "Otro" %}selected{% endif %}>Otro</option>
+                        </select>
+                    </div>
+
+                    <!-- COLOR -->
+                    <div class="form-field">
+                        <label for="id_color">
+                            <span class="icon">🎨</span> Color
+                        </label>
+                        <input
+                            id="id_color"
+                            class="field-input"
+                            type="text"
+                            name="color"
+                            maxlength="80"
+                            pattern="[A-Za-zÁÉÍÓÚáéíóúÑñ\\s]{0,80}"
+                            title="Solo letras y espacios."
+                            placeholder="Ej: café y negro"
+                            value="{{ form.color.value|default_if_none:'' }}"
+                        >
+                    </div>
+
+                    <!-- RAZA -->
+                    <div class="form-field">
+                        <label for="id_raza">
+                            <span class="icon">🐶</span> Raza
+                        </label>
+                        <input
+                            id="id_raza"
+                            class="field-input"
+                            type="text"
+                            name="raza"
+                            maxlength="100"
+                            pattern="[A-Za-zÁÉÍÓÚáéíóúÑñ\\s]{0,100}"
+                            title="Solo letras y espacios."
+                            placeholder="Ej: Pastor Alemán"
+                            value="{{ form.raza.value|default_if_none:'' }}"
+                        >
+                    </div>
+
+                    <!-- EDAD -->
+                    <div class="form-field">
+                        <label for="id_edad">
+                            <span class="icon">⏳</span> Edad (años)
+                        </label>
+                        <input
+                            id="id_edad"
+                            class="field-input"
+                            type="number"
+                            name="edad"
+                            min="0"
+                            max="40"
+                            step="1"
+                            placeholder="Edad aproximada en años"
+                            value="{{ form.edad.value|default_if_none:'' }}"
+                        >
+                        <div class="field-help">
+                            Solo números, edad aproximada.
+                        </div>
+                    </div>
+
+                    <!-- NOMBRE DUEÑO -->
+                    <div class="form-field">
+                        <label for="id_nombre_dueno">
+                            <span class="icon">👤</span> Nombre del dueño
+                        </label>
+                        <input
+                            id="id_nombre_dueno"
+                            class="field-input"
+                            type="text"
+                            name="nombre_dueno"
+                            required
+                            maxlength="120"
+                            pattern="[A-Za-zÁÉÍÓÚáéíóúÑñ\\s]{2,120}"
+                            title="Solo letras y espacios (nombre y apellidos)."
+                            placeholder="Nombre y apellido del dueño"
+                            value="{{ form.nombre_dueno.value|default_if_none:'' }}"
+                        >
+                        <div class="field-help">
+                            Solo letras y espacios, para evitar nombres inventados raros.
+                        </div>
+                    </div>
+
+                    <!-- RUT DEL DUEÑO -->
+                    <div class="form-field">
+                        <label for="id_rut_dueno">
+                            <span class="icon">🪪</span> RUT del dueño
+                        </label>
+                        <input
+                            id="id_rut_dueno"
+                            class="field-input"
+                            type="text"
+                            name="rut_dueno"
+                            maxlength="12"
+                            pattern="^[0-9]{1,2}\\.[0-9]{3}\\.[0-9]{3}-[0-9Kk]$"
+                            title="Formato: 12.345.678-9"
+                            placeholder="12.345.678-9"
+                            value="{{ form.rut_dueno.value|default_if_none:'' }}"
+                        >
+                        <div class="field-help">
+                            Escribe solo los dígitos (ej: 234531238) y el sistema lo formatea así: <strong>23.453.123-8</strong>.  
+                            El RUT no puede repetirse en otro paciente.
+                        </div>
+                    </div>
+
+                    <!-- CORREO -->
+                    <div class="form-field">
+                        <label for="id_correo_electronico">
+                            <span class="icon">✉️</span> Correo electrónico
+                        </label>
+                        <input
+                            id="id_correo_electronico"
+                            class="field-input"
+                            type="email"
+                            name="correo_electronico"
+                            required
+                            maxlength="120"
+                            pattern="^[^@\\s]+@[^@\\s]+\\.(cl|com|net|org)$"
+                            title="Debe ser un correo válido, por ejemplo nombre@empresa.cl"
+                            placeholder="correo@empresa.cl"
+                            value="{{ form.correo_electronico.value|default_if_none:'' }}"
+                        >
+                        <div class="field-help">
+                            Debe incluir <strong>@</strong> y un dominio válido (ej: <strong>.cl</strong>, <strong>.com</strong>).  
+                            El correo no puede repetirse en otro paciente.
+                        </div>
+                    </div>
+
+                    <!-- TELÉFONO -->
+                    <div class="form-field">
+                        <label for="id_telefono_contacto">
+                            <span class="icon">📞</span> Teléfono de contacto
+                        </label>
+                        <input
+                            id="id_telefono_contacto"
+                            class="field-input"
+                            type="text"
+                            name="telefono_contacto"
+                            required
+                            inputmode="numeric"
+                            pattern="^\\+56 9 [0-9]{8}$"
+                            title="Formato: +56 9 seguido de 8 dígitos."
+                            placeholder="+56 9 1234 5678"
+                            value="{{ form.telefono_contacto.value|default_if_none:'' }}"
+                        >
+                        <div class="field-help">
+                            Formato fijo: <strong>+56 9</strong> y luego <strong>8 dígitos</strong>.  
+                            El número no puede estar registrado en otro paciente.
+                        </div>
+                    </div>
+
+                    <!-- ANTECEDENTES -->
+                    <div class="form-field full-row">
+                        <label for="id_antecedentes_clinicos">
+                            <span class="icon">🩺</span> Antecedentes clínicos
+                        </label>
+                        <textarea
+                            id="id_antecedentes_clinicos"
+                            class="field-textarea"
+                            name="antecedentes_clinicos"
+                            placeholder="Enfermedades previas, alergias, tratamientos, cirugías, etc."
+                        >{{ form.antecedentes_clinicos.value|default_if_none:'' }}</textarea>
+                        <div class="field-help">
+                            Enfermedades previas, alergias, tratamientos, cirugías, etc.
+                        </div>
+                    </div>
+
+                </div>
+
+                <div class="form-actions">
+                    <button type="submit" class="btn-primary">Guardar ficha</button>
+                    <a href="{% url 'pacientes:lista_pacientes' %}?rol={{ rol|default:'DEMO' }}" class="btn-secondary">
+                        Cancelar
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+    document.addEventListener('DOMContentLoaded', function () {
+        // ===== EDAD: solo números razonables =====
+        const edadInput = document.getElementById('id_edad');
+        if (edadInput) {
+            edadInput.addEventListener('input', function () {
+                let v = edadInput.value.replace(/[^0-9]/g, '');
+                if (v.length > 2) v = v.slice(0, 2);
+                edadInput.value = v;
+            });
+        }
+
+        // ===== TELÉFONO: +56 9 + 8 dígitos =====
+        const telInput = document.getElementById('id_telefono_contacto');
+        const PREFIX = '+56 9 ';
+        const MAX_DIGITS = 8;
+
+        if (telInput) {
+            function normalizarTelefono() {
+                let value = telInput.value || '';
+                let digits = value.replace(/\D/g, '');
+
+                if (digits.startsWith('569')) {
+                    digits = digits.slice(3);
+                } else if (digits.startsWith('56')) {
+                    digits = digits.slice(2);
+                    if (digits.startsWith('9')) digits = digits.slice(1);
+                } else if (digits.startsWith('9')) {
+                    digits = digits.slice(1);
+                }
+
+                digits = digits.slice(0, MAX_DIGITS);
+                telInput.value = PREFIX + digits;
+            }
+
+            if (!telInput.value) {
+                telInput.value = PREFIX;
+            } else {
+                normalizarTelefono();
+            }
+
+            telInput.addEventListener('focus', function () {
+                if (!telInput.value) telInput.value = PREFIX;
+                setTimeout(function () {
+                    telInput.setSelectionRange(telInput.value.length, telInput.value.length);
+                }, 0);
+            });
+
+            telInput.addEventListener('input', normalizarTelefono);
+
+            telInput.addEventListener('keydown', function (e) {
+                const pos = telInput.selectionStart || 0;
+                if (pos <= PREFIX.length && (e.key === 'Backspace' || e.key === 'Delete')) {
+                    e.preventDefault();
+                }
+            });
+        }
+
+        // ===== RUT: formatear 234531238 -> 23.453.123-8 =====
+        const rutInput = document.getElementById('id_rut_dueno');
+        if (rutInput) {
+            function limpiarRut(value) {
+                return value.replace(/[^0-9kK]/g, '').toUpperCase();
+            }
+
+            function formatearRut(clean) {
+                if (!clean) return '';
+                clean = clean.toUpperCase();
+                let cuerpo = clean.slice(0, -1);
+                const dv = clean.slice(-1);
+                let partes = [];
+                while (cuerpo.length > 3) {
+                    partes.unshift(cuerpo.slice(-3));
+                    cuerpo = cuerpo.slice(0, -3);
+                }
+                partes.unshift(cuerpo);
+                return partes.join('.') + '-' + dv;
+            }
+
+            function onRutInput() {
+                let clean = limpiarRut(rutInput.value);
+                if (clean.length > 9) clean = clean.slice(0, 9);
+                rutInput.value = formatearRut(clean);
+            }
+
+            rutInput.addEventListener('input', onRutInput);
+        }
+    });
+    </script>
+</body>
+</html>
+

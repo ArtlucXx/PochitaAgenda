@@ -1,0 +1,439 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <title>Pacientes registrados – Clínica Pochita</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Montserrat:wght@300;400;600&display=swap');
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            min-height: 100vh;
+            font-family: 'Montserrat', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            color: #e5e7eb;
+            background-image: url("https://i.pinimg.com/originals/54/6f/74/546f740782499be1e58c5fa9932e020e.gif");
+            background-size: cover;
+            background-position: center center;
+            background-attachment: fixed;
+            image-rendering: pixelated;
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        body::before {
+            content: "";
+            position: fixed;
+            inset: 0;
+            background: radial-gradient(circle at top, rgba(2,6,23,0.65) 0, rgba(2,6,23,0.80) 40%, rgba(2,6,23,0.90) 100%);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        /* ANIMALES PIXEL */
+        .pixel-animals {
+            position: fixed; inset: 0; pointer-events: none; z-index: 1; overflow: hidden;
+        }
+        .pixel-animals .animal {
+            position: absolute; width: 110px; height: 110px;
+            background-size: contain; background-repeat: no-repeat; background-position: center;
+            image-rendering: pixelated; opacity: 0.95;
+            filter: drop-shadow(0 6px 0 rgba(0,0,0,0.45));
+        }
+        .animal-1 { top: 10%; left: -20%; background-image: url("https://media3.giphy.com/media/68OprnDmGh2uQ3Ttmb/giphy.gif"); animation: animal-move 40s linear infinite; }
+        .animal-2 { top: 65%; left: -25%; background-image: url("https://i.pinimg.com/originals/d3/ce/d9/d3ced9489ad92112ec192b9b0a157abb.gif"); animation: animal-move 48s linear infinite; }
+        .animal-3 { top: 33%; left: -18%; background-image: url("https://media.tenor.com/tQThay3xZ-oAAAAj/cat.gif"); animation: animal-move 44s linear infinite; }
+        .animal-4 { top: 78%; left: -22%; background-image: url("https://i.pinimg.com/originals/fe/da/27/feda271732fe7662bc6685bed264f77b.gif"); animation: animal-move 52s linear infinite; }
+
+        @keyframes animal-move {
+            0% { transform: translateX(0); }
+            100% { transform: translateX(150vw); }
+        }
+
+        .page-wrapper {
+            position: relative; z-index: 2;
+            padding: 18px 4vw 40px;
+            display: flex; justify-content: center;
+        }
+
+        /* CONTENEDOR PRINCIPAL (estilo panel verde veterinario) */
+        .content-card {
+            width: min(1200px, 100%);
+            border-radius: 22px;
+            border: 4px solid #0b1220;
+            box-shadow: 10px 10px 0 #000, 0 30px 70px rgba(0,0,0,0.6);
+            background:
+                linear-gradient(180deg, rgba(16,185,129,0.32), transparent 40%),
+                radial-gradient(circle at top left, rgba(34,197,94,0.30), transparent 60%),
+                rgba(8,15,30,0.92);
+            backdrop-filter: blur(8px);
+            overflow: hidden;
+        }
+
+        .content-header {
+            padding: 18px 22px 14px;
+            background: linear-gradient(90deg, #0b3a2a, #0f5132 40%, #0b3a2a);
+            border-bottom: 3px solid #0b1220;
+        }
+        .content-header h1 {
+            font-family: 'Press Start 2P', cursive;
+            font-size: 18px;
+            margin-bottom: 8px;
+            color: #f8fafc;
+            text-shadow: 0 3px 0 #000;
+        }
+        .content-header p {
+            font-size: 12.5px;
+            color: #d1fae5;
+        }
+        .content-header p span { font-weight: 700; color: #bbf7d0; }
+
+        /* FILTROS */
+        .filters-row {
+            padding: 14px 18px 6px;
+        }
+
+        .filters-box {
+            display: flex; flex-wrap: wrap;
+            gap: 12px 14px; align-items: flex-end;
+            padding: 12px 14px;
+            border-radius: 14px;
+            background: rgba(2,6,23,0.85);
+            border: 3px solid #0b1220;
+            box-shadow: 6px 6px 0 #000;
+        }
+
+        .filters-box form { display: contents; }
+
+        .filter-field {
+            display: flex; flex-direction: column; gap: 6px;
+            min-width: 210px; font-size: 12px;
+        }
+        .filter-field-wide { flex: 1 1 360px; min-width: 260px; }
+
+        .filter-field label {
+            font-family: 'Press Start 2P', cursive;
+            font-size: 9.5px;
+            text-transform: uppercase;
+            letter-spacing: .03em;
+            color: #f8fafc;
+            display: flex; align-items: center; gap: 6px;
+        }
+
+        .pixel-input {
+            display: flex; align-items: center; gap: 8px;
+            padding: 6px 10px;
+            border-radius: 10px;
+            background: #020617;
+            border: 3px solid #020617;
+            box-shadow: 4px 4px 0 #000;
+        }
+
+        .pixel-icon {
+            font-size: 16px;
+            cursor: pointer;
+            filter: drop-shadow(0 2px 0 rgba(0,0,0,0.4));
+        }
+
+        .filters-box input {
+            width: 100%;
+            border: none; outline: none;
+            background: transparent;
+            color: #e5e7eb;
+            font-size: 13px;
+            padding: 4px 0;
+        }
+        .filters-box input::placeholder { color: #94a3b8; }
+
+        .btn-filtrar {
+            margin-left: auto;
+            padding: 10px 22px;
+            border-radius: 10px;
+            border: 3px solid #0b1220;
+            background: #38bdf8;
+            color: #04131f;
+            font-weight: 800;
+            font-size: 11px;
+            cursor: pointer;
+            box-shadow: 4px 4px 0 #000;
+            font-family: 'Press Start 2P', cursive;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+        }
+        .btn-filtrar:hover { filter: brightness(1.05); transform: translate(-1px, -1px); }
+
+        /* ACCIONES TOP */
+        .actions-row {
+            display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+            padding: 8px 18px 18px;
+        }
+
+        .btn-secundario {
+            display: inline-flex; align-items: center; gap: 6px;
+            padding: 9px 16px;
+            border-radius: 999px;
+            border: 3px solid #0b1220;
+            background: #22c55e;
+            color: #052e16;
+            font-size: 11px;
+            font-weight: 800;
+            text-decoration: none;
+            box-shadow: 4px 4px 0 #000;
+            font-family: 'Press Start 2P', cursive;
+        }
+        .btn-secundario:hover { filter: brightness(1.05); transform: translate(-1px, -1px); }
+
+        .resumen-pacientes {
+            font-size: 11.5px;
+            color: #e5e7eb;
+            padding: 6px 10px;
+            border-radius: 10px;
+            background: rgba(2,6,23,0.7);
+            border: 2px solid #0b1220;
+            box-shadow: 3px 3px 0 #000;
+        }
+        .resumen-pacientes b { color: #bbf7d0; }
+
+        /* TABLA */
+        .table-wrap {
+            padding: 0 18px 20px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0;
+            font-size: 12.5px;
+            background: rgba(2,6,23,0.55);
+            border: 3px solid #0b1220;
+            border-radius: 14px;
+            overflow: hidden;
+            box-shadow: 6px 6px 0 #000;
+        }
+
+        thead {
+            background: linear-gradient(90deg, #0b1220, #0f1b33 40%, #0b1220);
+        }
+        thead th {
+            text-align: left;
+            padding: 10px 12px;
+            font-family: 'Press Start 2P', cursive;
+            font-weight: 600;
+            font-size: 9.5px;
+            text-transform: uppercase;
+            letter-spacing: .04em;
+            color: #f8fafc;
+            border-bottom: 2px solid #0b1220;
+        }
+
+        tbody tr { background: rgba(2,6,23,0.2); }
+        tbody tr:nth-child(even) { background: rgba(2,6,23,0.45); }
+
+        tbody td {
+            padding: 10px 12px;
+            border-bottom: 1px solid rgba(148,163,184,0.15);
+            vertical-align: middle;
+        }
+
+        .acciones { white-space: nowrap; }
+
+        .btn-link {
+            font-size: 11.5px;
+            color: #7dd3fc;
+            text-decoration: none;
+            font-weight: 700;
+        }
+        .btn-link:hover { text-decoration: underline; }
+
+        .btn-link-edit { color: #fca5a5; }
+
+        .contacto-mini {
+            font-size: 11px;
+            color: #cbd5f5;
+            line-height: 1.35;
+        }
+
+        .no-data {
+            text-align: center;
+            padding: 18px 0;
+            color: #9ca3af;
+        }
+
+        @media (max-width: 900px) {
+            thead { display: none; }
+            tbody tr {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 4px 8px;
+                padding: 10px 8px;
+            }
+            tbody td { padding: 2px 6px; }
+            .acciones { grid-column: 1 / -1; }
+            .btn-filtrar { width: 100%; margin-left: 0; margin-top: 6px; }
+            .filter-field-wide { flex-basis: 100%; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="pixel-animals">
+        <div class="animal animal-1"></div>
+        <div class="animal animal-2"></div>
+        <div class="animal animal-3"></div>
+        <div class="animal animal-4"></div>
+    </div>
+
+    <div class="page-wrapper">
+        <div class="content-card">
+
+            <div class="content-header">
+                <h1>Pacientes registrados</h1>
+                <p>
+                    Filtra por nombre y/o fechas de registro para consultar las fichas de pacientes.
+                    <span>(Recepción y Veterinario)</span>
+                </p>
+            </div>
+
+            <div class="filters-row">
+                <div class="filters-box">
+                    <form method="get">
+                        <input type="hidden" name="rol" value="{{ rol|default:'DEMO' }}">
+
+                        <div class="filter-field filter-field-wide">
+                            <label for="busqueda">🐾 Nombre / Dueño / RUT</label>
+                            <div class="pixel-input">
+                                <span class="pixel-icon">🔎</span>
+                                <input
+                                    id="busqueda"
+                                    type="text"
+                                    name="q"
+                                    placeholder="Nombre de mascota, dueño o RUT..."
+                                    value="{{ form.q.value|default_if_none:'' }}"
+                                >
+                            </div>
+                        </div>
+
+                        <div class="filter-field">
+                            <label for="fecha_desde">📅 Desde fecha de registro</label>
+                            <div class="pixel-input">
+                                <span class="pixel-icon calendar-icon" data-target="fecha_desde">📅</span>
+                                <input
+                                    id="fecha_desde"
+                                    type="date"
+                                    name="fecha_desde"
+                                    value="{{ form.fecha_desde.value|default_if_none:'' }}"
+                                >
+                            </div>
+                        </div>
+
+                        <div class="filter-field">
+                            <label for="fecha_hasta">📅 Hasta fecha de registro</label>
+                            <div class="pixel-input">
+                                <span class="pixel-icon calendar-icon" data-target="fecha_hasta">📅</span>
+                                <input
+                                    id="fecha_hasta"
+                                    type="date"
+                                    name="fecha_hasta"
+                                    value="{{ form.fecha_hasta.value|default_if_none:'' }}"
+                                >
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn-filtrar">Filtrar</button>
+                    </form>
+                </div>
+            </div>
+
+            <div class="actions-row">
+                <a href="{% url 'pacientes:crear_paciente' %}" class="btn-secundario">
+                    ✚ Crear nueva ficha de paciente
+                </a>
+
+                <div class="resumen-pacientes">
+                    Encontrados: <b>{{ pacientes_count }}</b> · Total registrados: <b>{{ total_count }}</b>
+                </div>
+            </div>
+
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Fecha de ingreso</th>
+                            <th>Nombre</th>
+                            <th>Especie / Raza</th>
+                            <th>Dueño</th>
+                            <th>Contacto</th>
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for paciente in pacientes %}
+                            <tr>
+                                <td>
+                                    {% if paciente.fecha_registro %}
+                                        {{ paciente.fecha_registro|date:"d-m-Y H:i" }}
+                                    {% else %}
+                                        —
+                                    {% endif %}
+                                </td>
+                                <td>{{ paciente.nombre }}</td>
+                                <td>
+                                    {% if paciente.especie or paciente.raza %}
+                                        {{ paciente.get_especie_display|default:paciente.especie }}
+                                        {% if paciente.especie and paciente.raza %} - {% endif %}
+                                        {{ paciente.raza }}
+                                    {% else %}
+                                        —
+                                    {% endif %}
+                                </td>
+                                <td>{{ paciente.dueno_nombre|default:"—" }}</td>
+                                <td class="contacto-mini">
+                                    {% if paciente.dueno_telefono %}📞 {{ paciente.dueno_telefono }}<br>{% endif %}
+                                    {% if paciente.dueno_email %}✉ {{ paciente.dueno_email }}{% endif %}
+                                    {% if not paciente.dueno_telefono and not paciente.dueno_email %}—{% endif %}
+                                </td>
+                                <td class="acciones">
+                                    <a href="{% url 'pacientes:detalle_paciente' paciente.id %}" class="btn-link">Ver ficha</a>
+                                    &nbsp;·&nbsp;
+                                    <a href="{% url 'pacientes:editar_paciente' paciente.id %}" class="btn-link btn-link-edit">Editar</a>
+                                </td>
+                            </tr>
+                        {% empty %}
+                            <tr>
+                                <td colspan="6" class="no-data">
+                                    No hay pacientes registrados para los filtros seleccionados.
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+    document.addEventListener('DOMContentLoaded', function () {
+        document.querySelectorAll('.calendar-icon').forEach(function (icon) {
+            icon.addEventListener('click', function () {
+                const targetId = this.dataset.target;
+                const input = document.getElementById(targetId);
+                if (!input) return;
+
+                if (input.showPicker) {
+                    input.showPicker();
+                } else {
+                    input.focus();
+                    input.click();
+                }
+            });
+        });
+    });
+    </script>
+</body>
+</html>
+
+

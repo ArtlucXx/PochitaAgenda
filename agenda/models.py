@@ -6,6 +6,7 @@ from django.utils import timezone
 from django.conf import settings
 
 from core.models import AuditModel
+from core.utils import nombre_usuario
 from pacientes.models import Paciente
 
 
@@ -39,10 +40,7 @@ class DisponibilidadVeterinario(AuditModel):
         unique_together = ["veterinario", "fecha", "hora_inicio"]
 
     def __str__(self):
-        if self.veterinario:
-            nombre = self.veterinario.get_full_name() or self.veterinario.username
-        else:
-            nombre = "Veterinario sin asignar"
+        nombre = nombre_usuario(self.veterinario)
         return f"{nombre} - {self.fecha} ({self.hora_inicio}-{self.hora_fin})"
 
     def clean(self):
@@ -128,11 +126,8 @@ class BloqueAtencion(AuditModel):
         unique_together = ["disponibilidad", "fecha", "hora_inicio"]
 
     def __str__(self):
-        if self.disponibilidad and self.disponibilidad.veterinario:
-            vet = self.disponibilidad.veterinario
-            nombre = vet.get_full_name() or vet.username
-        else:
-            nombre = "Veterinario sin asignar"
+        vet = self.disponibilidad.veterinario if self.disponibilidad else None
+        nombre = nombre_usuario(vet)
         return f"{nombre} - {self.fecha} {self.hora_inicio} ({self.get_estado_display()})"
 
     def esta_disponible(self):
@@ -203,10 +198,7 @@ class AlertaCancelacion(AuditModel):
         ordering = ["-fecha_cancelacion"]
 
     def __str__(self):
-        if self.veterinario:
-            nombre = self.veterinario.get_full_name() or self.veterinario.username
-        else:
-            nombre = "Veterinario sin asignar"
+        nombre = nombre_usuario(self.veterinario)
         return f"Alerta {nombre} - {self.fecha_cancelacion.strftime('%d/%m/%Y %H:%M')}"
 
     def marcar_notificada(self):

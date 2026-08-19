@@ -1,6 +1,7 @@
 # pacientes/views.py
 from django.shortcuts import render, get_object_or_404, redirect
 from django.db.models import Q
+from django.urls import reverse
 
 from .models import Paciente
 from .forms import PacienteForm, BuscarPacienteForm
@@ -58,34 +59,12 @@ def lista_pacientes(request):
     )
 
 
-def crear_paciente(request):
-    if request.method == "POST":
-        form = PacienteForm(request.POST)
-        if form.is_valid():
-            form.save()
-            return redirect("pacientes:lista_pacientes")
-    else:
-        form = PacienteForm()
-
-    return render(
-        request,
-        "pacientes/crear_paciente.html",
-        {
-            "form": form,
-            "titulo": "Crear ficha de paciente",
-            "modo": "crear",
-        },
-    )
-
-
-def editar_paciente(request, pk):
-    paciente = get_object_or_404(Paciente, pk=pk)
-
+def _guardar_ficha(request, paciente, titulo, modo, url_exito):
+    """Flujo común de creación / edición de la ficha del paciente."""
     if request.method == "POST":
         form = PacienteForm(request.POST, instance=paciente)
         if form.is_valid():
-            form.save()
-            return redirect("pacientes:detalle_paciente", pk=paciente.pk)
+            return redirect(url_exito(form.save()))
     else:
         form = PacienteForm(instance=paciente)
 
@@ -94,10 +73,30 @@ def editar_paciente(request, pk):
         "pacientes/crear_paciente.html",
         {
             "form": form,
-            "titulo": "Editar ficha de paciente",
-            "modo": "editar",
+            "titulo": titulo,
+            "modo": modo,
             "paciente": paciente,
         },
+    )
+
+
+def crear_paciente(request):
+    return _guardar_ficha(
+        request,
+        paciente=None,
+        titulo="Crear ficha de paciente",
+        modo="crear",
+        url_exito=lambda p: reverse("pacientes:lista_pacientes"),
+    )
+
+
+def editar_paciente(request, pk):
+    return _guardar_ficha(
+        request,
+        paciente=get_object_or_404(Paciente, pk=pk),
+        titulo="Editar ficha de paciente",
+        modo="editar",
+        url_exito=lambda p: reverse("pacientes:detalle_paciente", kwargs={"pk": p.pk}),
     )
 
 

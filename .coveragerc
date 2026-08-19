@@ -1,0 +1,12 @@
+[run]
+branch = True
+source = agenda,pacientes,core
+omit =
+    */migrations/*
+    */tests/*
+    */tests.py
+    */__pycache__/*
+
+[report]
+show_missing = True
+skip_covered = False

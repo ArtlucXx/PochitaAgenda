@@ -46,6 +46,9 @@ class DisponibilidadVeterinario(AuditModel):
         return f"{nombre} - {self.fecha} ({self.hora_inicio}-{self.hora_fin})"
 
     def clean(self):
+        if not self.hora_inicio or not self.hora_fin:
+            return
+
         if self.hora_fin <= self.hora_inicio:
             raise ValidationError(
                 "La hora de fin debe ser posterior a la hora de inicio"

@@ -1,8 +1,11 @@
 # agenda/views.py
 
+import logging
 import random
 from datetime import datetime, timedelta, time
 
+from django.core.exceptions import ValidationError
+from django.db import IntegrityError, transaction
 from django.shortcuts import render, get_object_or_404, redirect
 from django.urls import reverse
 from django.contrib import messages
@@ -10,7 +13,6 @@ from django.contrib.auth import authenticate, login, logout
 from django.views.decorators.cache import never_cache
 from django.utils import timezone
 from django.contrib.auth import get_user_model
-from django.db.models import Q
 
 from pacientes.models import Paciente
 from .models import DisponibilidadVeterinario, BloqueAtencion, AlertaCancelacion, Cita
@@ -22,6 +24,8 @@ from .forms import (
 )
 
 User = get_user_model()
+
+logger = logging.getLogger(__name__)
 
 
 # ==============================================================  
@@ -70,9 +74,6 @@ def login_view(request):
     - Selección de rol (Recepcionista / Veterinario) antes de autenticarse.
     - Valida que el usuario pertenezca al grupo correspondiente.
     """
-
-    storage = messages.get_messages(request)
-    list(storage)
 
     if request.method == "POST":
         username = request.POST.get("username", "").strip()
@@ -233,16 +234,26 @@ def asignar_citas_por_paciente():
         dt = datetime.combine(bloque.fecha, bloque.hora_inicio)
         fecha_hora = timezone.make_aware(dt) if timezone.is_naive(dt) else dt
 
-        Cita.objects.create(
-            paciente=paciente,
-            fecha=fecha_hora,
-        )
+        try:
+            with transaction.atomic():
+                Cita.objects.create(
+                    paciente=paciente,
+                    fecha=fecha_hora,
+                )
 
-        bloque.estado = "agendado"
-        bloque.paciente = paciente
-        if hasattr(bloque, "motivo"):
-            bloque.motivo = "Cita generada automáticamente en base a la carga de pacientes."
-        bloque.save()
+                bloque.estado = "agendado"
+                bloque.paciente = paciente
+                bloque.motivo = (
+                    "Cita generada automáticamente en base a la carga de pacientes."
+                )
+                bloque.save()
+        except IntegrityError:
+            logger.exception(
+                "No se pudo asignar automáticamente el bloque %s al paciente %s",
+                bloque.pk,
+                paciente.pk,
+            )
+            continue
 
         pacientes_con_cita += 1
         if pacientes_con_cita >= total_pacientes:
@@ -261,60 +272,91 @@ def crear_alerta_desde_bloque(bloque, tipo="bloqueado", motivo_extra=""):
     """
     Crea una alerta HU005 asociando el bloque afectado.
 
-    Se adapta dinámicamente a los campos reales de AlertaCancelacion,
-    así no revienta si el modelo tiene otros nombres u opcionales.
-
-    Intenta rellenar:
-    - veterinario
-    - disponibilidad
-    - tipo
-    - motivo / descripcion / detalle (el que exista)
-    - bloques_afectados (ManyToMany) si existe
+    Lanza ValidationError si el bloque no tiene disponibilidad asociada,
+    porque AlertaCancelacion.disponibilidad es obligatoria. La alerta y su
+    relación con el bloque se guardan en una sola transacción.
     """
-    disponibilidad = getattr(bloque, "disponibilidad", None)
-    veterinario = getattr(disponibilidad, "veterinario", None) if disponibilidad else None
+    disponibilidad = bloque.disponibilidad
+    if disponibilidad is None:
+        raise ValidationError(
+            "No se puede generar la alerta: el bloque no tiene una "
+            "disponibilidad asociada."
+        )
 
-    # Conjunto de campos "normales" y M2M del modelo
-    campos = {f.name for f in AlertaCancelacion._meta.fields}
-    m2m = {f.name for f in AlertaCancelacion._meta.many_to_many}
-
-    data = {}
-
-    # FKs típicos
-    if "veterinario" in campos:
-        data["veterinario"] = veterinario
-
-    if "disponibilidad" in campos:
-        data["disponibilidad"] = disponibilidad
-
-    # Si tu modelo tiene campo 'tipo'
-    if "tipo" in campos:
-        data["tipo"] = tipo
-
-    # Texto descriptivo
-    texto = f"Bloque {tipo}"
+    motivo = f"Bloque {tipo}"
     if motivo_extra:
-        texto += f" · {motivo_extra}"
+        motivo += f" · {motivo_extra}"
 
-    # Intentar mapear a algún campo de texto
-    if "motivo" in campos:
-        data["motivo"] = texto
-    elif "descripcion" in campos:
-        data["descripcion"] = texto
-    elif "detalle" in campos:
-        data["detalle"] = texto
-
-    # Crear alerta con los campos que existan
-    alerta = AlertaCancelacion.objects.create(**data)
-
-    # Asociar bloque en el M2M si existe
-    if "bloques_afectados" in m2m:
-        try:
-            alerta.bloques_afectados.add(bloque)
-        except Exception:
-            pass
+    with transaction.atomic():
+        alerta = AlertaCancelacion.objects.create(
+            disponibilidad=disponibilidad,
+            veterinario=disponibilidad.veterinario,
+            motivo=motivo,
+        )
+        alerta.bloques_afectados.add(bloque)
 
     return alerta
+
+
+def crear_alerta_con_aviso(request, bloque, tipo, motivo_extra="", avisar=True):
+    """
+    Crea la alerta HU005 de un bloque y devuelve True si se logró crear.
+
+    Los errores esperables (bloque sin disponibilidad o error de integridad)
+    se registran en el log y, opcionalmente, se informan al usuario. Cualquier
+    otro error se propaga.
+    """
+    try:
+        crear_alerta_desde_bloque(bloque, tipo=tipo, motivo_extra=motivo_extra)
+    except (ValidationError, IntegrityError) as exc:
+        logger.exception(
+            "No se pudo generar la alerta '%s' del bloque %s", tipo, bloque.pk
+        )
+        if avisar:
+            detalle = (
+                " ".join(exc.messages)
+                if isinstance(exc, ValidationError)
+                else "error al guardar la alerta."
+            )
+            messages.warning(
+                request, f"No se pudo generar la alerta del horario: {detalle}"
+            )
+        return False
+
+    return True
+
+
+def crear_disponibilidad_con_bloques(veterinario, datos):
+    """
+    Crea una disponibilidad y sus bloques dentro de una sola transacción.
+
+    Valida el modelo con full_clean() para que las reglas de negocio
+    (horario coherente, disponibilidad no duplicada) se reporten como
+    ValidationError en lugar de fallar más adelante en la base de datos.
+    """
+    disp = DisponibilidadVeterinario(
+        veterinario=veterinario,
+        fecha=datos["fecha"],
+        hora_inicio=datos["hora_inicio"],
+        hora_fin=datos["hora_fin"],
+        duracion_bloque=datos["duracion_bloque"],
+        disponible=True,
+    )
+    disp.full_clean()
+
+    with transaction.atomic():
+        disp.save()
+
+        for bloque_data in disp.generar_bloques():
+            BloqueAtencion.objects.create(
+                disponibilidad=disp,
+                fecha=disp.fecha,
+                hora_inicio=bloque_data["hora_inicio"],
+                hora_fin=bloque_data["hora_fin"],
+                estado="disponible",
+            )
+
+    return disp
 
 
 # ==========================
@@ -390,29 +432,30 @@ def registrar_disponibilidad(request):
     if request.method == "POST":
         form = DisponibilidadForm(request.POST)
         if form.is_valid():
-            disp = DisponibilidadVeterinario.objects.create(
-                veterinario=usuario if (usuario and usuario.is_authenticated) else None,
-                fecha=form.cleaned_data["fecha"],
-                hora_inicio=form.cleaned_data["hora_inicio"],
-                hora_fin=form.cleaned_data["hora_fin"],
-                duracion_bloque=form.cleaned_data["duracion_bloque"],
-                disponible=True,
-            )
-
-            for bloque_data in disp.generar_bloques():
-                BloqueAtencion.objects.create(
-                    disponibilidad=disp,
-                    fecha=disp.fecha,
-                    hora_inicio=bloque_data["hora_inicio"],
-                    hora_fin=bloque_data["hora_fin"],
-                    estado="disponible",
+            try:
+                crear_disponibilidad_con_bloques(
+                    veterinario=usuario if (usuario and usuario.is_authenticated) else None,
+                    datos=form.cleaned_data,
                 )
-
-            messages.success(
-                request,
-                "La disponibilidad se registró correctamente y se generaron los bloques de atención.",
-            )
-            return redirect("agenda:registrar_disponibilidad")
+            except ValidationError as exc:
+                for mensaje in exc.messages:
+                    form.add_error(None, mensaje)
+            except IntegrityError:
+                logger.exception(
+                    "Error de integridad al registrar disponibilidad para el usuario %s",
+                    getattr(usuario, "pk", None),
+                )
+                form.add_error(
+                    None,
+                    "No se pudo registrar la disponibilidad: ya existe un horario "
+                    "registrado para esa fecha y hora de inicio.",
+                )
+            else:
+                messages.success(
+                    request,
+                    "La disponibilidad se registró correctamente y se generaron los bloques de atención.",
+                )
+                return redirect("agenda:registrar_disponibilidad")
     else:
         form = DisponibilidadForm()
 
@@ -452,6 +495,12 @@ def buscar_disponibilidad(request):
             bloques = bloques.filter(fecha=fecha)
         if veterinario:
             bloques = bloques.filter(disponibilidad__veterinario=veterinario)
+    elif form.errors:
+        messages.error(
+            request,
+            "Los filtros de búsqueda no son válidos, por lo que se muestran "
+            "todos los bloques. Corrija los datos e intente nuevamente.",
+        )
 
     return render(
         request,
@@ -494,14 +543,23 @@ def agendar_cita(request, bloque_id):
             motivo = form.cleaned_data["motivo"]
             usuario = request.user if request.user.is_authenticated else None
 
-            if bloque.estado != "disponible":
+            try:
+                bloque.agendar(paciente=paciente, motivo=motivo, usuario=usuario)
+            except ValidationError as exc:
                 messages.error(
                     request,
-                    "Este bloque ya no está disponible. Actualice la página y seleccione otro horario.",
+                    " ".join(exc.messages)
+                    + " Actualice la página y seleccione otro horario.",
                 )
                 return redirect("agenda:buscar_disponibilidad")
-
-            bloque.agendar(paciente=paciente, motivo=motivo, usuario=usuario)
+            except IntegrityError:
+                logger.exception("No se pudo agendar el bloque %s", bloque.pk)
+                messages.error(
+                    request,
+                    "No se pudo agendar la cita por un error al guardar los datos. "
+                    "Intente nuevamente.",
+                )
+                return redirect("agenda:buscar_disponibilidad")
 
             messages.success(
                 request,
@@ -548,25 +606,30 @@ def cancelar_cita(request, bloque_id):
         if form.is_valid():
             motivo = form.cleaned_data["motivo_cancelacion"]
 
-            # Si existe método cancelar()
             try:
                 bloque.cancelar(motivo=motivo)
-            except Exception:
-                bloque.estado = "cancelado"
-                if hasattr(bloque, "motivo"):
-                    bloque.motivo = motivo
-                bloque.save()
+            except ValidationError as exc:
+                messages.error(request, " ".join(exc.messages))
+                return render(
+                    request,
+                    "agenda/cancelar_cita.html",
+                    {
+                        "bloque": bloque,
+                        "form": form,
+                        "modo_demo": es_modo_demo(request),
+                    },
+                )
 
-            # ✅ Crear alerta real
-            try:
-                crear_alerta_desde_bloque(bloque, tipo="cancelado", motivo_extra=motivo)
-            except Exception:
-                pass
-
-            messages.success(
-                request,
-                "La cita fue cancelada correctamente y se generó la alerta.",
-            )
+            if crear_alerta_con_aviso(request, bloque, tipo="cancelado", motivo_extra=motivo):
+                messages.success(
+                    request,
+                    "La cita fue cancelada correctamente y se generó la alerta.",
+                )
+            else:
+                messages.warning(
+                    request,
+                    "La cita fue cancelada, pero no se pudo generar la alerta para el veterinario.",
+                )
             return redirect("agenda:buscar_disponibilidad")
     else:
         form = CancelarCitaForm()
@@ -607,15 +670,27 @@ def listar_alertas(request):
             .order_by("-fecha", "-hora_inicio")
         )
 
+        fallidos = 0
         for b in bloques_afectados:
             try:
                 crear_alerta_desde_bloque(
                     b,
                     tipo=b.estado,
-                    motivo_extra=getattr(b, "motivo", "") or ""
+                    motivo_extra=b.motivo or "",
                 )
-            except Exception:
-                pass
+            except (ValidationError, IntegrityError):
+                fallidos += 1
+                logger.exception(
+                    "No se pudo generar la alerta del bloque %s durante el backfill",
+                    b.pk,
+                )
+
+        if fallidos:
+            messages.warning(
+                request,
+                f"No se pudieron generar {fallidos} alerta(s) a partir de bloques "
+                "cancelados o bloqueados. Revise los registros del sistema.",
+            )
 
         alertas = (
             AlertaCancelacion.objects
@@ -706,23 +781,21 @@ def bloquear_bloque(request, bloque_id):
         id=bloque_id
     )
 
-    try:
-        bloque.bloquear()
-    except Exception:
-        bloque.estado = "bloqueado"
-        bloque.save()
+    bloque.bloquear()
 
-    # ✅ Crear alerta real
-    try:
-        crear_alerta_desde_bloque(
-            bloque,
-            tipo="bloqueado",
-            motivo_extra="Bloqueado por veterinario."
+    if crear_alerta_con_aviso(
+        request,
+        bloque,
+        tipo="bloqueado",
+        motivo_extra="Bloqueado por veterinario.",
+    ):
+        messages.success(request, "El bloque fue bloqueado correctamente.")
+    else:
+        messages.warning(
+            request,
+            "El bloque fue bloqueado, pero no se pudo generar la alerta de cancelación.",
         )
-    except Exception:
-        pass
 
-    messages.success(request, "El bloque fue bloqueado correctamente.")
     return redirect("agenda:gestionar_disponibilidad")
 
 
@@ -782,29 +855,40 @@ def modificar_disponibilidad(request):
         if accion == "agregar":
             form = DisponibilidadForm(request.POST)
             if form.is_valid():
-                disp = DisponibilidadVeterinario.objects.create(
-                    veterinario=usuario,
-                    fecha=form.cleaned_data["fecha"],
-                    hora_inicio=form.cleaned_data["hora_inicio"],
-                    hora_fin=form.cleaned_data["hora_fin"],
-                    duracion_bloque=form.cleaned_data["duracion_bloque"],
-                    disponible=True,
-                )
-
-                for bloque_data in disp.generar_bloques():
-                    BloqueAtencion.objects.create(
-                        disponibilidad=disp,
-                        fecha=disp.fecha,
-                        hora_inicio=bloque_data["hora_inicio"],
-                        hora_fin=bloque_data["hora_fin"],
-                        estado="disponible",
+                try:
+                    crear_disponibilidad_con_bloques(
+                        veterinario=usuario,
+                        datos=form.cleaned_data,
                     )
+                except ValidationError as exc:
+                    for mensaje in exc.messages:
+                        form.add_error(None, mensaje)
+                except IntegrityError:
+                    logger.exception(
+                        "Error de integridad al agregar disponibilidad del usuario %s",
+                        usuario.pk,
+                    )
+                    form.add_error(
+                        None,
+                        "No se pudieron agregar los bloques: ya existe un horario "
+                        "registrado para esa fecha y hora de inicio.",
+                    )
+                else:
+                    messages.success(
+                        request,
+                        "Se agregaron nuevos bloques disponibles en tu agenda.",
+                    )
+                    return redirect("agenda:modificar_disponibilidad")
 
-                messages.success(
+                return render(
                     request,
-                    "Se agregaron nuevos bloques disponibles en tu agenda.",
+                    "agenda/modificar_disponibilidad.html",
+                    {
+                        "form": form,
+                        "bloques": bloques,
+                        "modo_demo": es_modo_demo(request),
+                    },
                 )
-                return redirect("agenda:modificar_disponibilidad")
 
         elif accion == "quitar":
             ids = request.POST.getlist("bloques_seleccionados")
@@ -814,27 +898,29 @@ def modificar_disponibilidad(request):
                     disponibilidad__veterinario=usuario,
                 )
 
+                alertas_fallidas = 0
                 for bloque in qs:
-                    try:
-                        bloque.bloquear()
-                    except Exception:
-                        bloque.estado = "bloqueado"
-                        bloque.save()
+                    bloque.bloquear()
 
-                    # ✅ Generar alerta cuando el veterinario bloquea desde HU012 también
-                    try:
-                        crear_alerta_desde_bloque(
-                            bloque,
-                            tipo="bloqueado",
-                            motivo_extra="Bloqueado desde modificación de disponibilidad."
-                        )
-                    except Exception:
-                        pass
+                    if not crear_alerta_con_aviso(
+                        request,
+                        bloque,
+                        tipo="bloqueado",
+                        motivo_extra="Bloqueado desde modificación de disponibilidad.",
+                        avisar=False,
+                    ):
+                        alertas_fallidas += 1
 
                 messages.success(
                     request,
                     "Los bloques seleccionados fueron bloqueados y ya no estarán disponibles.",
                 )
+                if alertas_fallidas:
+                    messages.warning(
+                        request,
+                        f"No se pudo generar la alerta de {alertas_fallidas} bloque(s). "
+                        "Revise los registros del sistema.",
+                    )
                 return redirect("agenda:modificar_disponibilidad")
             else:
                 messages.info(request, "No se seleccionó ningún bloque para quitar.")

@@ -1,0 +1,17 @@
+{% if form.errors %}
+<div class="errores-formulario" role="alert"
+     style="max-width:900px;margin:16px auto;padding:12px 14px;border-radius:8px;
+            border:2px solid #111;background:#ffe0e0;color:#1b1b1b;font-size:14px;line-height:1.4;">
+    <strong>No se pudo guardar la información:</strong>
+    <ul style="margin:8px 0 0 18px;">
+        {% for error in form.non_field_errors %}
+        <li>{{ error }}</li>
+        {% endfor %}
+        {% for field in form %}
+            {% for error in field.errors %}
+            <li>{{ field.label }}: {{ error }}</li>
+            {% endfor %}
+        {% endfor %}
+    </ul>
+</div>
+{% endif %}

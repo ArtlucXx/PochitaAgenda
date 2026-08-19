@@ -1,9 +1,47 @@
 # pacientes/views.py
+import logging
+
+from django.contrib import messages
+from django.db import IntegrityError
 from django.shortcuts import render, get_object_or_404, redirect
 from django.db.models import Q
 
 from .models import Paciente
 from .forms import PacienteForm, BuscarPacienteForm
+
+logger = logging.getLogger(__name__)
+
+
+def guardar_paciente(request, form):
+    """
+    Guarda el formulario de paciente informando los errores al usuario.
+
+    Devuelve el paciente guardado o None si el formulario es inválido o la
+    base de datos rechaza el registro (por ejemplo, RUT o correo duplicado
+    creado por otra sesión entre la validación y el guardado).
+    """
+    if not form.is_valid():
+        messages.error(
+            request,
+            "No se pudo guardar la ficha: revise los campos marcados en el formulario.",
+        )
+        return None
+
+    try:
+        return form.save()
+    except IntegrityError:
+        logger.exception("Error de integridad al guardar la ficha del paciente")
+        form.add_error(
+            None,
+            "No se pudo guardar la ficha: el RUT, correo o teléfono ya está "
+            "registrado en otro paciente.",
+        )
+        messages.error(
+            request,
+            "No se pudo guardar la ficha porque los datos del dueño ya existen "
+            "en otro paciente.",
+        )
+        return None
 
 
 def lista_pacientes(request):
@@ -41,6 +79,12 @@ def lista_pacientes(request):
         #     pacientes_qs = pacientes_qs.filter(fecha_registro__gte=f_desde)
         # if f_hasta:
         #     pacientes_qs = pacientes_qs.filter(fecha_registro__lte=f_hasta)
+    elif form.errors:
+        messages.error(
+            request,
+            "Los filtros de búsqueda no son válidos, por lo que se muestran todos "
+            "los pacientes. Corrija los datos e intente nuevamente.",
+        )
 
     pacientes_count = pacientes_qs.count()
     total_count = Paciente.objects.count()
@@ -61,8 +105,11 @@ def lista_pacientes(request):
 def crear_paciente(request):
     if request.method == "POST":
         form = PacienteForm(request.POST)
-        if form.is_valid():
-            form.save()
+        paciente = guardar_paciente(request, form)
+        if paciente is not None:
+            messages.success(
+                request, f"La ficha de {paciente.nombre} fue creada correctamente."
+            )
             return redirect("pacientes:lista_pacientes")
     else:
         form = PacienteForm()
@@ -83,8 +130,10 @@ def editar_paciente(request, pk):
 
     if request.method == "POST":
         form = PacienteForm(request.POST, instance=paciente)
-        if form.is_valid():
-            form.save()
+        if guardar_paciente(request, form) is not None:
+            messages.success(
+                request, f"La ficha de {paciente.nombre} fue actualizada correctamente."
+            )
             return redirect("pacientes:detalle_paciente", pk=paciente.pk)
     else:
         form = PacienteForm(instance=paciente)

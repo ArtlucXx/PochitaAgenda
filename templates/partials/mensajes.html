@@ -1,0 +1,13 @@
+{% if messages %}
+<div class="mensajes-sistema" role="alert" aria-live="polite"
+     style="max-width:900px;margin:16px auto;padding:0 12px;font-family:inherit;">
+    {% for message in messages %}
+    <div class="mensaje mensaje-{{ message.tags }}"
+         style="margin-bottom:8px;padding:12px 14px;border-radius:8px;border:2px solid #111;
+                background:{% if message.tags == 'danger' %}#ffe0e0{% elif message.tags == 'warning' %}#fff4d6{% elif message.tags == 'success' %}#e2f7e1{% else %}#e6f0ff{% endif %};
+                color:#1b1b1b;font-size:14px;line-height:1.4;">
+        {{ message }}
+    </div>
+    {% endfor %}
+</div>
+{% endif %}

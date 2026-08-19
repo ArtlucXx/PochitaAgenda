@@ -18,6 +18,7 @@
     </style>
 </head>
 <body>
+{% include "partials/mensajes.html" %}
 <header>
     <div>Cancelar Cita</div>
     <div>{% if usuario %}{{ usuario.get_full_name|default:usuario.username }} · {{ rol }}{% endif %}</div>

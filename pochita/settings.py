@@ -1,24 +1,73 @@
 # pochita/settings.py
+import os
 from pathlib import Path
+
+from django.core.exceptions import ImproperlyConfigured
 from django.contrib.messages import constants as messages
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
+def env_bool(nombre, default=False):
+    valor = os.environ.get(nombre)
+    if valor is None:
+        return default
+    return valor.strip().lower() in ("1", "true", "yes", "on")
+
+
 # La sesión se cierra al cerrar el navegador
 SESSION_EXPIRE_AT_BROWSER_CLOSE = True
 
+DEBUG = env_bool("DJANGO_DEBUG", False)
 
-# pochita/settings.py (al principio del archivo)
+SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY")
+if not SECRET_KEY:
+    if not DEBUG:
+        raise ImproperlyConfigured(
+            "Debe definir la variable de entorno DJANGO_SECRET_KEY."
+        )
+    # Clave efímera solo para desarrollo local.
+    from django.core.management.utils import get_random_secret_key
 
-SECRET_KEY = "django-insecure-7lwy5h9t4t9p3s8m2z0f!c^&n1r5u8q0p7l3k2h9s4v"
+    SECRET_KEY = get_random_secret_key()
 
-DEBUG = True
+ALLOWED_HOSTS = [
+    h.strip()
+    for h in os.environ.get("DJANGO_ALLOWED_HOSTS", "").split(",")
+    if h.strip()
+]
+if not ALLOWED_HOSTS and DEBUG:
+    ALLOWED_HOSTS = ["localhost", "127.0.0.1"]
 
-ALLOWED_HOSTS = []
+CSRF_TRUSTED_ORIGINS = [
+    o.strip()
+    for o in os.environ.get("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",")
+    if o.strip()
+]
 
+# Acceso anónimo de demostración: desactivado salvo que se habilite
+# explícitamente, porque expone datos de pacientes sin autenticación.
+DEMO_MODE = env_bool("POCHITA_DEMO_MODE", False)
 
+# ============================
+#   SEGURIDAD
+# ============================
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = "Lax"
+CSRF_COOKIE_SAMESITE = "Lax"
+SESSION_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SECURE = not DEBUG
+SECURE_CONTENT_TYPE_NOSNIFF = True
+SECURE_REFERRER_POLICY = "same-origin"
+X_FRAME_OPTIONS = "DENY"
 
+if not DEBUG:
+    SECURE_SSL_REDIRECT = env_bool("DJANGO_SECURE_SSL_REDIRECT", True)
+    SECURE_HSTS_SECONDS = int(os.environ.get("DJANGO_SECURE_HSTS_SECONDS", 31536000))
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SECURE_HSTS_PRELOAD = True
+    if env_bool("DJANGO_BEHIND_PROXY", False):
+        SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 # ============================
 #   APLICACIONES INSTALADAS
@@ -86,11 +135,11 @@ WSGI_APPLICATION = 'pochita.wsgi.application'
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.postgresql',
-        'NAME': 'pochita_agenda',
-        'USER': 'pochita_user',
-        'PASSWORD': 'Pochita123',  # MISMA CLAVE que usaste en \password
-        'HOST': 'localhost',
-        'PORT': '5432',
+        'NAME': os.environ.get('POSTGRES_DB', 'pochita_agenda'),
+        'USER': os.environ.get('POSTGRES_USER', 'pochita_user'),
+        'PASSWORD': os.environ.get('POSTGRES_PASSWORD', ''),
+        'HOST': os.environ.get('POSTGRES_HOST', 'localhost'),
+        'PORT': os.environ.get('POSTGRES_PORT', '5432'),
     }
 }
 
@@ -134,15 +183,11 @@ MEDIA_ROOT = BASE_DIR / 'media'
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 # ============================
-#   LOGIN (NO OBLIGATORIO)
+#   LOGIN
 # ============================
-# No usamos usuario custom ni app "usuarios", así que dejamos
-# la configuración por defecto de Django. Si quisieras usar
-# login en el futuro, puedes volver a definir estas variables.
-
-# LOGIN_URL = 'login'
-# LOGIN_REDIRECT_URL = 'agenda:panel_principal'
-# LOGOUT_REDIRECT_URL = 'login'
+LOGIN_URL = 'agenda:login'
+LOGIN_REDIRECT_URL = 'agenda:inicio'
+LOGOUT_REDIRECT_URL = 'agenda:login'
 
 # ============================
 #   ESTILOS DE MENSAJES

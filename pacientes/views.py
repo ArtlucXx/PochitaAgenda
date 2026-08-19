@@ -1,11 +1,14 @@
 # pacientes/views.py
+from django.contrib.auth.decorators import login_required
 from django.shortcuts import render, get_object_or_404, redirect
 from django.db.models import Q
 
+from core.auth import acceso_lectura
 from .models import Paciente
 from .forms import PacienteForm, BuscarPacienteForm
 
 
+@acceso_lectura
 def lista_pacientes(request):
     """
     HU010: Consultar datos de los pacientes.
@@ -58,6 +61,7 @@ def lista_pacientes(request):
     )
 
 
+@login_required
 def crear_paciente(request):
     if request.method == "POST":
         form = PacienteForm(request.POST)
@@ -78,6 +82,7 @@ def crear_paciente(request):
     )
 
 
+@login_required
 def editar_paciente(request, pk):
     paciente = get_object_or_404(Paciente, pk=pk)
 
@@ -101,6 +106,7 @@ def editar_paciente(request, pk):
     )
 
 
+@acceso_lectura
 def detalle_paciente(request, pk):
     paciente = get_object_or_404(Paciente, pk=pk)
     return render(request, "pacientes/detalle_paciente.html", {"paciente": paciente})

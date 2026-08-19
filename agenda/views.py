@@ -3,15 +3,24 @@
 import random
 from datetime import datetime, timedelta, time
 
+from django.conf import settings
+from django.core.exceptions import PermissionDenied
 from django.shortcuts import render, get_object_or_404, redirect
 from django.urls import reverse
 from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth.decorators import login_required
 from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_POST
 from django.utils import timezone
 from django.contrib.auth import get_user_model
-from django.db.models import Q
 
+from core.auth import (
+    acceso_lectura,
+    es_veterinario,
+    modo_demo,
+    puede_gestionar_bloque,
+)
 from pacientes.models import Paciente
 from .models import DisponibilidadVeterinario, BloqueAtencion, AlertaCancelacion, Cita
 from .forms import (
@@ -129,6 +138,13 @@ def demo_login(request):
     """
     Acceso rápido en modo demostración.
     """
+    if not getattr(settings, "DEMO_MODE", False):
+        messages.error(
+            request,
+            "El modo demostración está deshabilitado. Inicie sesión para continuar.",
+        )
+        return redirect("agenda:login")
+
     if request.user.is_authenticated:
         logout(request)
 
@@ -137,7 +153,7 @@ def demo_login(request):
 
 
 def es_modo_demo(request):
-    return not request.user.is_authenticated
+    return modo_demo(request)
 
 
 # ==========================
@@ -321,6 +337,7 @@ def crear_alerta_desde_bloque(bloque, tipo="bloqueado", motivo_extra=""):
 #  PANEL PRINCIPAL
 # ==========================
 @never_cache
+@acceso_lectura
 def inicio(request):
     """
     Panel principal tipo hub.
@@ -373,19 +390,12 @@ def inicio(request):
 # ==========================
 #  DISPONIBILIDAD (VETERINARIO)
 # ==========================
+@login_required
 def registrar_disponibilidad(request):
     """
     Registrar disponibilidad de un veterinario (crea NUEVOS bloques).
     """
-    usuario = request.user if request.user.is_authenticated else None
-
-    if request.method == "POST" and es_modo_demo(request):
-        messages.error(
-            request,
-            "Esta acción no está permitida en modo demostración. "
-            "Inicie sesión con un usuario autorizado para registrar disponibilidad.",
-        )
-        return redirect("agenda:login")
+    usuario = request.user
 
     if request.method == "POST":
         form = DisponibilidadForm(request.POST)
@@ -426,6 +436,7 @@ def registrar_disponibilidad(request):
 # ==========================
 #  DISPONIBILIDAD (RECEPCIONISTA)
 # ==========================
+@acceso_lectura
 def buscar_disponibilidad(request):
     """
     HU001 / HU002 – Consulta de disponibilidad (Recepcionista)
@@ -468,6 +479,7 @@ def buscar_disponibilidad(request):
 # ==========================
 #  CITAS – AGENDAR
 # ==========================
+@login_required
 def agendar_cita(request, bloque_id):
     """
     HU002 – Agendar hora de atención (Recepcionista)
@@ -475,14 +487,6 @@ def agendar_cita(request, bloque_id):
     bloque = get_object_or_404(BloqueAtencion, id=bloque_id)
 
     pacientes_qs = Paciente.objects.all().order_by("nombre")
-
-    if request.method == "POST" and es_modo_demo(request):
-        messages.error(
-            request,
-            "No se pueden agendar citas en modo demostración. "
-            "Inicie sesión con un usuario autorizado.",
-        )
-        return redirect("agenda:login")
 
     if request.method == "POST":
         form = AgendarCitaForm(request.POST)
@@ -492,7 +496,7 @@ def agendar_cita(request, bloque_id):
         if form.is_valid():
             paciente = form.cleaned_data["paciente"]
             motivo = form.cleaned_data["motivo"]
-            usuario = request.user if request.user.is_authenticated else None
+            usuario = request.user
 
             if bloque.estado != "disponible":
                 messages.error(
@@ -529,6 +533,7 @@ def agendar_cita(request, bloque_id):
 # ==========================
 #  CITAS – CANCELAR  (HU004 + ALERTA HU005)
 # ==========================
+@login_required
 def cancelar_cita(request, bloque_id):
     """
     HU004 – Cancelar una hora de atención (Recepcionista)
@@ -539,9 +544,8 @@ def cancelar_cita(request, bloque_id):
         id=bloque_id
     )
 
-    if request.method == "POST" and es_modo_demo(request):
-        messages.error(request, "No se pueden cancelar citas en modo demostración.")
-        return redirect("agenda:login")
+    if not puede_gestionar_bloque(request.user, bloque):
+        raise PermissionDenied("No tiene permisos sobre este bloque de atención.")
 
     if request.method == "POST":
         form = CancelarCitaForm(request.POST)
@@ -581,6 +585,7 @@ def cancelar_cita(request, bloque_id):
 # ==========================
 #  HU005 – LISTAR ALERTAS  (CON BACKFILL)
 # ==========================
+@acceso_lectura
 def listar_alertas(request):
     """
     HU005 – Sistema de Alertas (Recepcionista)
@@ -638,6 +643,7 @@ def listar_alertas(request):
 # ==========================
 #  LISTAR CITAS
 # ==========================
+@acceso_lectura
 def listar_citas(request):
     """
     Listado de citas agendadas.
@@ -652,7 +658,7 @@ def listar_citas(request):
     )
 
     rol = request.GET.get("rol")
-    if rol == "VETERINARIO" and request.user.is_authenticated:
+    if request.user.is_authenticated and es_veterinario(request.user):
         citas = citas.filter(disponibilidad__veterinario=request.user)
 
     return render(
@@ -665,6 +671,7 @@ def listar_citas(request):
 # ==========================
 #  GESTIONAR DISPONIBILIDAD
 # ==========================
+@acceso_lectura
 def gestionar_disponibilidad(request):
     """
     Gestión de bloques de atención.
@@ -679,7 +686,7 @@ def gestionar_disponibilidad(request):
     )
 
     rol = request.GET.get("rol")
-    if rol == "VETERINARIO" and request.user.is_authenticated:
+    if request.user.is_authenticated and es_veterinario(request.user):
         bloques = bloques.filter(disponibilidad__veterinario=request.user)
 
     return render(
@@ -692,19 +699,20 @@ def gestionar_disponibilidad(request):
 # ==========================
 #  BLOQUEAR BLOQUE  (HU007/HU011 + ALERTA HU005)
 # ==========================
+@login_required
+@require_POST
 def bloquear_bloque(request, bloque_id):
     """
     HU007 / HU011 – Bloquear un bloque de atención
     + genera alerta HU005.
     """
-    if es_modo_demo(request):
-        messages.error(request, "No se pueden modificar bloques en modo demostración.")
-        return redirect("agenda:login")
-
     bloque = get_object_or_404(
         BloqueAtencion.objects.select_related("disponibilidad", "disponibilidad__veterinario"),
         id=bloque_id
     )
+
+    if not puede_gestionar_bloque(request.user, bloque):
+        raise PermissionDenied("No tiene permisos sobre este bloque de atención.")
 
     try:
         bloque.bloquear()
@@ -729,15 +737,19 @@ def bloquear_bloque(request, bloque_id):
 # ==========================
 #  LIBERAR BLOQUE  (HU007/HU012)
 # ==========================
+@login_required
+@require_POST
 def liberar_bloque(request, bloque_id):
     """
     HU007 / HU012 – Liberar un bloque de atención.
     """
-    if es_modo_demo(request):
-        messages.error(request, "No se pueden modificar bloques en modo demostración.")
-        return redirect("agenda:login")
+    bloque = get_object_or_404(
+        BloqueAtencion.objects.select_related("disponibilidad"),
+        id=bloque_id,
+    )
 
-    bloque = get_object_or_404(BloqueAtencion, id=bloque_id)
+    if not puede_gestionar_bloque(request.user, bloque):
+        raise PermissionDenied("No tiene permisos sobre este bloque de atención.")
 
     if bloque.estado in ("bloqueado", "cancelado"):
         bloque.estado = "disponible"
@@ -755,18 +767,11 @@ def liberar_bloque(request, bloque_id):
 # ==========================
 #  MODIFICAR DISPONIBILIDAD (HU012)
 # ==========================
+@login_required
 def modificar_disponibilidad(request):
     """
     HU012 – Cambio de disponibilidad (agregar / quitar bloques).
     """
-    if es_modo_demo(request):
-        messages.error(request, "No se puede modificar disponibilidad en modo demostración.")
-        return redirect("agenda:login")
-
-    if not request.user.is_authenticated:
-        messages.error(request, "Debe iniciar sesión como veterinario.")
-        return redirect("agenda:login")
-
     usuario = request.user
 
     hoy = timezone.localdate()
@@ -857,6 +862,7 @@ def modificar_disponibilidad(request):
 # ==========================
 #  REPLANIFICAR HORARIOS (HU006)
 # ==========================
+@acceso_lectura
 def replanificar_horarios(request):
     """
     HU006 – Replanificación de horarios.

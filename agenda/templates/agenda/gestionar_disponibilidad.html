@@ -360,13 +360,15 @@
                                 </td>
                                 <td>
                                     {% if bloque.estado == "bloqueado" %}
-                                        <a href="{% url 'agenda:liberar_bloque' bloque.id %}" class="btn-liberar">
-                                            Liberar
-                                        </a>
+                                        <form method="post" action="{% url 'agenda:liberar_bloque' bloque.id %}">
+                                            {% csrf_token %}
+                                            <button type="submit" class="btn-liberar">Liberar</button>
+                                        </form>
                                     {% else %}
-                                        <a href="{% url 'agenda:bloquear_bloque' bloque.id %}" class="btn-bloquear">
-                                            Bloquear
-                                        </a>
+                                        <form method="post" action="{% url 'agenda:bloquear_bloque' bloque.id %}">
+                                            {% csrf_token %}
+                                            <button type="submit" class="btn-bloquear">Bloquear</button>
+                                        </form>
                                     {% endif %}
                                 </td>
                             </tr>

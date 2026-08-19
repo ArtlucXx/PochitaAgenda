@@ -1,7 +1,7 @@
 # agenda/views.py
 
 import random
-from datetime import datetime, timedelta, time
+from datetime import timedelta, time
 
 from django.shortcuts import render, get_object_or_404, redirect
 from django.urls import reverse
@@ -10,10 +10,12 @@ from django.contrib.auth import authenticate, login, logout
 from django.views.decorators.cache import never_cache
 from django.utils import timezone
 from django.contrib.auth import get_user_model
-from django.db.models import Q
 
+from core.utils import combinar_fecha_hora
 from pacientes.models import Paciente
-from .models import DisponibilidadVeterinario, BloqueAtencion, AlertaCancelacion, Cita
+
+from . import queries, services
+from .models import BloqueAtencion, Cita
 from .forms import (
     DisponibilidadForm,
     BuscarDisponibilidadForm,
@@ -81,23 +83,25 @@ def login_view(request):
 
         context = {"selected_role": role}
 
-        if not username or not password:
-            messages.error(request, "Debe ingresar usuario y contraseña.")
+        def error(mensaje):
+            messages.error(request, mensaje)
             return render(request, "agenda/login.html", context)
+
+        if not username or not password:
+            return error("Debe ingresar usuario y contraseña.")
 
         user = authenticate(request, username=username, password=password)
 
         if user is None:
-            messages.error(request, "Usuario o contraseña incorrectos.")
-            return render(request, "agenda/login.html", context)
+            return error("Usuario o contraseña incorrectos.")
 
-        if role == "RECEPCIONISTA" and not user.groups.filter(name="Recepcionista").exists():
-            messages.error(request, "Este usuario no pertenece al perfil Recepcionista.")
-            return render(request, "agenda/login.html", context)
+        grupo_requerido = {
+            "RECEPCIONISTA": "Recepcionista",
+            "VETERINARIO": "Veterinario",
+        }.get(role)
 
-        if role == "VETERINARIO" and not user.groups.filter(name="Veterinario").exists():
-            messages.error(request, "Este usuario no pertenece al perfil Veterinario.")
-            return render(request, "agenda/login.html", context)
+        if grupo_requerido and not user.groups.filter(name=grupo_requerido).exists():
+            return error(f"Este usuario no pertenece al perfil {grupo_requerido}.")
 
         login(request, user)
 
@@ -140,6 +144,36 @@ def es_modo_demo(request):
     return not request.user.is_authenticated
 
 
+def rechazar_modo_demo(request, mensaje, solo_post=False):
+    """
+    Si la petición corre en modo demostración, avisa y devuelve la redirección
+    al login. Devuelve ``None`` cuando la acción sí está permitida.
+    """
+    if solo_post and request.method != "POST":
+        return None
+    if not es_modo_demo(request):
+        return None
+
+    messages.error(request, mensaje)
+    return redirect("agenda:login")
+
+
+def preparar_datos_demo(request):
+    """Genera disponibilidad y citas de ejemplo cuando se navega en modo demo."""
+    if not es_modo_demo(request):
+        return None
+
+    crear_disponibilidad_demo()
+    return asignar_citas_por_paciente()
+
+
+def contexto(request, **extra):
+    """Contexto común de las plantillas de la agenda."""
+    datos = {"modo_demo": es_modo_demo(request)}
+    datos.update(extra)
+    return datos
+
+
 # ==========================
 #  DISPONIBILIDAD DEMO AUTO
 # ==========================
@@ -157,32 +191,15 @@ def crear_disponibilidad_demo():
     if not vets.exists():
         return
 
-    hora_inicio = time(9, 0)
-    hora_fin = time(17, 0)
-    duracion = 30
-
     for vet in vets:
-        disp, _ = DisponibilidadVeterinario.objects.get_or_create(
+        services.crear_disponibilidad(
             veterinario=vet,
             fecha=hoy,
-            hora_inicio=hora_inicio,
-            defaults={
-                "hora_fin": hora_fin,
-                "duracion_bloque": duracion,
-                "disponible": True,
-            },
+            hora_inicio=time(9, 0),
+            hora_fin=time(17, 0),
+            duracion_bloque=30,
+            reutilizar=True,
         )
-
-        for bloque_data in disp.generar_bloques():
-            BloqueAtencion.objects.get_or_create(
-                disponibilidad=disp,
-                fecha=disp.fecha,
-                hora_inicio=bloque_data["hora_inicio"],
-                defaults={
-                    "hora_fin": bloque_data["hora_fin"],
-                    "estado": "disponible",
-                },
-            )
 
 
 # ==========================
@@ -200,121 +217,45 @@ def asignar_citas_por_paciente():
     pacientes_con_cita_qs = Paciente.objects.filter(citas__isnull=False).distinct()
     pacientes_con_cita = pacientes_con_cita_qs.count()
 
-    if pacientes_con_cita >= total_pacientes:
+    def resultado():
         return {
             "total_pacientes": total_pacientes,
             "pacientes_con_cita": pacientes_con_cita,
         }
+
+    if pacientes_con_cita >= total_pacientes:
+        return resultado()
 
     pacientes_sin_cita = list(
         Paciente.objects.exclude(id__in=pacientes_con_cita_qs.values("id"))
     )
 
     if not pacientes_sin_cita:
-        return {
-            "total_pacientes": total_pacientes,
-            "pacientes_con_cita": pacientes_con_cita,
-        }
+        return resultado()
 
-    bloques = list(
-        BloqueAtencion.objects.filter(estado="disponible")
-        .order_by("fecha", "hora_inicio")
-    )
+    bloques = list(queries.bloques(estado="disponible"))
 
     if not bloques:
-        return {
-            "total_pacientes": total_pacientes,
-            "pacientes_con_cita": pacientes_con_cita,
-        }
+        return resultado()
 
     random.shuffle(pacientes_sin_cita)
 
     for paciente, bloque in zip(pacientes_sin_cita, bloques):
-        dt = datetime.combine(bloque.fecha, bloque.hora_inicio)
-        fecha_hora = timezone.make_aware(dt) if timezone.is_naive(dt) else dt
-
         Cita.objects.create(
             paciente=paciente,
-            fecha=fecha_hora,
+            fecha=combinar_fecha_hora(bloque.fecha, bloque.hora_inicio),
         )
 
         bloque.estado = "agendado"
         bloque.paciente = paciente
-        if hasattr(bloque, "motivo"):
-            bloque.motivo = "Cita generada automáticamente en base a la carga de pacientes."
+        bloque.motivo = "Cita generada automáticamente en base a la carga de pacientes."
         bloque.save()
 
         pacientes_con_cita += 1
         if pacientes_con_cita >= total_pacientes:
             break
 
-    return {
-        "total_pacientes": total_pacientes,
-        "pacientes_con_cita": pacientes_con_cita,
-    }
-
-
-# ==========================================================
-#  HELPER HU005: CREAR ALERTA DESDE 1 BLOQUE (ROBUSTO)
-# ==========================================================
-def crear_alerta_desde_bloque(bloque, tipo="bloqueado", motivo_extra=""):
-    """
-    Crea una alerta HU005 asociando el bloque afectado.
-
-    Se adapta dinámicamente a los campos reales de AlertaCancelacion,
-    así no revienta si el modelo tiene otros nombres u opcionales.
-
-    Intenta rellenar:
-    - veterinario
-    - disponibilidad
-    - tipo
-    - motivo / descripcion / detalle (el que exista)
-    - bloques_afectados (ManyToMany) si existe
-    """
-    disponibilidad = getattr(bloque, "disponibilidad", None)
-    veterinario = getattr(disponibilidad, "veterinario", None) if disponibilidad else None
-
-    # Conjunto de campos "normales" y M2M del modelo
-    campos = {f.name for f in AlertaCancelacion._meta.fields}
-    m2m = {f.name for f in AlertaCancelacion._meta.many_to_many}
-
-    data = {}
-
-    # FKs típicos
-    if "veterinario" in campos:
-        data["veterinario"] = veterinario
-
-    if "disponibilidad" in campos:
-        data["disponibilidad"] = disponibilidad
-
-    # Si tu modelo tiene campo 'tipo'
-    if "tipo" in campos:
-        data["tipo"] = tipo
-
-    # Texto descriptivo
-    texto = f"Bloque {tipo}"
-    if motivo_extra:
-        texto += f" · {motivo_extra}"
-
-    # Intentar mapear a algún campo de texto
-    if "motivo" in campos:
-        data["motivo"] = texto
-    elif "descripcion" in campos:
-        data["descripcion"] = texto
-    elif "detalle" in campos:
-        data["detalle"] = texto
-
-    # Crear alerta con los campos que existan
-    alerta = AlertaCancelacion.objects.create(**data)
-
-    # Asociar bloque en el M2M si existe
-    if "bloques_afectados" in m2m:
-        try:
-            alerta.bloques_afectados.add(bloque)
-        except Exception:
-            pass
-
-    return alerta
+    return resultado()
 
 
 # ==========================
@@ -333,9 +274,8 @@ def inicio(request):
     else:
         rol = "DEMO"
 
-    if es_modo_demo(request):
-        crear_disponibilidad_demo()
-        resultado = asignar_citas_por_paciente()
+    resultado = preparar_datos_demo(request)
+    if resultado is not None:
         total_pacientes = resultado["total_pacientes"]
         pacientes_con_cita = resultado["pacientes_con_cita"]
     else:
@@ -359,14 +299,14 @@ def inicio(request):
     return render(
         request,
         "agenda/inicio.html",
-        {
-            "usuario": usuario,
-            "rol": rol,
-            "modo_demo": es_modo_demo(request),
-            "en_descanso": en_descanso,
-            "descanso_fin": descanso_fin,
-            "descanso_fin_iso": descanso_fin_iso,
-        },
+        contexto(
+            request,
+            usuario=usuario,
+            rol=rol,
+            en_descanso=en_descanso,
+            descanso_fin=descanso_fin,
+            descanso_fin_iso=descanso_fin_iso,
+        ),
     )
 
 
@@ -379,34 +319,19 @@ def registrar_disponibilidad(request):
     """
     usuario = request.user if request.user.is_authenticated else None
 
-    if request.method == "POST" and es_modo_demo(request):
-        messages.error(
-            request,
-            "Esta acción no está permitida en modo demostración. "
-            "Inicie sesión con un usuario autorizado para registrar disponibilidad.",
-        )
-        return redirect("agenda:login")
+    rechazo = rechazar_modo_demo(
+        request,
+        "Esta acción no está permitida en modo demostración. "
+        "Inicie sesión con un usuario autorizado para registrar disponibilidad.",
+        solo_post=True,
+    )
+    if rechazo:
+        return rechazo
 
     if request.method == "POST":
         form = DisponibilidadForm(request.POST)
         if form.is_valid():
-            disp = DisponibilidadVeterinario.objects.create(
-                veterinario=usuario if (usuario and usuario.is_authenticated) else None,
-                fecha=form.cleaned_data["fecha"],
-                hora_inicio=form.cleaned_data["hora_inicio"],
-                hora_fin=form.cleaned_data["hora_fin"],
-                duracion_bloque=form.cleaned_data["duracion_bloque"],
-                disponible=True,
-            )
-
-            for bloque_data in disp.generar_bloques():
-                BloqueAtencion.objects.create(
-                    disponibilidad=disp,
-                    fecha=disp.fecha,
-                    hora_inicio=bloque_data["hora_inicio"],
-                    hora_fin=bloque_data["hora_fin"],
-                    estado="disponible",
-                )
+            services.crear_disponibilidad_desde_form(form, veterinario=usuario)
 
             messages.success(
                 request,
@@ -419,7 +344,7 @@ def registrar_disponibilidad(request):
     return render(
         request,
         "agenda/registrar_disponibilidad.html",
-        {"form": form, "modo_demo": es_modo_demo(request)},
+        contexto(request, form=form),
     )
 
 
@@ -432,17 +357,11 @@ def buscar_disponibilidad(request):
     """
     rol = request.GET.get("rol", "DEMO")
 
-    if es_modo_demo(request):
-        crear_disponibilidad_demo()
-        asignar_citas_por_paciente()
+    preparar_datos_demo(request)
 
     form = BuscarDisponibilidadForm(request.GET or None)
 
-    bloques = (
-        BloqueAtencion.objects.all()
-        .select_related("disponibilidad", "disponibilidad__veterinario", "paciente")
-        .order_by("fecha", "hora_inicio")
-    )
+    bloques = queries.bloques()
 
     if form.is_valid():
         fecha = form.cleaned_data.get("fecha")
@@ -456,12 +375,7 @@ def buscar_disponibilidad(request):
     return render(
         request,
         "agenda/buscar_disponibilidad.html",
-        {
-            "form": form,
-            "bloques": bloques,
-            "modo_demo": es_modo_demo(request),
-            "rol": rol,
-        },
+        contexto(request, form=form, bloques=bloques, rol=rol),
     )
 
 
@@ -476,18 +390,23 @@ def agendar_cita(request, bloque_id):
 
     pacientes_qs = Paciente.objects.all().order_by("nombre")
 
-    if request.method == "POST" and es_modo_demo(request):
-        messages.error(
-            request,
-            "No se pueden agendar citas en modo demostración. "
-            "Inicie sesión con un usuario autorizado.",
-        )
-        return redirect("agenda:login")
-
-    if request.method == "POST":
-        form = AgendarCitaForm(request.POST)
+    def construir_form(data=None):
+        form = AgendarCitaForm(data)
         if "paciente" in form.fields:
             form.fields["paciente"].queryset = pacientes_qs
+        return form
+
+    rechazo = rechazar_modo_demo(
+        request,
+        "No se pueden agendar citas en modo demostración. "
+        "Inicie sesión con un usuario autorizado.",
+        solo_post=True,
+    )
+    if rechazo:
+        return rechazo
+
+    if request.method == "POST":
+        form = construir_form(request.POST)
 
         if form.is_valid():
             paciente = form.cleaned_data["paciente"]
@@ -509,9 +428,7 @@ def agendar_cita(request, bloque_id):
             )
             return redirect("agenda:buscar_disponibilidad")
     else:
-        form = AgendarCitaForm()
-        if "paciente" in form.fields:
-            form.fields["paciente"].queryset = pacientes_qs
+        form = construir_form()
 
     if not pacientes_qs.exists():
         messages.info(
@@ -522,7 +439,7 @@ def agendar_cita(request, bloque_id):
     return render(
         request,
         "agenda/agendar_cita.html",
-        {"bloque": bloque, "form": form, "modo_demo": es_modo_demo(request)},
+        contexto(request, bloque=bloque, form=form),
     )
 
 
@@ -534,34 +451,23 @@ def cancelar_cita(request, bloque_id):
     HU004 – Cancelar una hora de atención (Recepcionista)
     + genera alerta HU005.
     """
-    bloque = get_object_or_404(
-        BloqueAtencion.objects.select_related("disponibilidad", "disponibilidad__veterinario"),
-        id=bloque_id
-    )
+    bloque = get_object_or_404(queries.bloque_con_veterinario(bloque_id))
 
-    if request.method == "POST" and es_modo_demo(request):
-        messages.error(request, "No se pueden cancelar citas en modo demostración.")
-        return redirect("agenda:login")
+    rechazo = rechazar_modo_demo(
+        request,
+        "No se pueden cancelar citas en modo demostración.",
+        solo_post=True,
+    )
+    if rechazo:
+        return rechazo
 
     if request.method == "POST":
         form = CancelarCitaForm(request.POST)
         if form.is_valid():
-            motivo = form.cleaned_data["motivo_cancelacion"]
-
-            # Si existe método cancelar()
-            try:
-                bloque.cancelar(motivo=motivo)
-            except Exception:
-                bloque.estado = "cancelado"
-                if hasattr(bloque, "motivo"):
-                    bloque.motivo = motivo
-                bloque.save()
-
-            # ✅ Crear alerta real
-            try:
-                crear_alerta_desde_bloque(bloque, tipo="cancelado", motivo_extra=motivo)
-            except Exception:
-                pass
+            services.cancelar_bloque(
+                bloque,
+                motivo=form.cleaned_data["motivo_cancelacion"],
+            )
 
             messages.success(
                 request,
@@ -574,7 +480,7 @@ def cancelar_cita(request, bloque_id):
     return render(
         request,
         "agenda/cancelar_cita.html",
-        {"bloque": bloque, "form": form, "modo_demo": es_modo_demo(request)},
+        contexto(request, bloque=bloque, form=form),
     )
 
 
@@ -590,48 +496,29 @@ def listar_alertas(request):
     crea alertas automáticamente a partir de esos bloques.
     """
     rol = request.GET.get("rol", "RECEPCIONISTA")
-    modo_demo = es_modo_demo(request)
 
-    alertas = (
-        AlertaCancelacion.objects
-        .select_related("veterinario", "disponibilidad")
-        .prefetch_related("bloques_afectados")
-        .order_by("-id")
-    )
+    alertas = queries.alertas()
 
     # ✅ BACKFILL SIEMPRE (no solo demo)
     if not alertas.exists():
-        bloques_afectados = (
-            BloqueAtencion.objects.filter(estado__in=["cancelado", "bloqueado"])
-            .select_related("disponibilidad", "disponibilidad__veterinario")
-            .order_by("-fecha", "-hora_inicio")
-        )
+        bloques_afectados = queries.bloques(
+            con_paciente=False,
+            estado__in=queries.ESTADOS_AFECTADOS,
+        ).order_by("-fecha", "-hora_inicio")
 
-        for b in bloques_afectados:
-            try:
-                crear_alerta_desde_bloque(
-                    b,
-                    tipo=b.estado,
-                    motivo_extra=getattr(b, "motivo", "") or ""
-                )
-            except Exception:
-                pass
+        for bloque in bloques_afectados:
+            services.crear_alerta_segura(
+                bloque,
+                tipo=bloque.estado,
+                motivo_extra=bloque.motivo or "",
+            )
 
-        alertas = (
-            AlertaCancelacion.objects
-            .select_related("veterinario", "disponibilidad")
-            .prefetch_related("bloques_afectados")
-            .order_by("-id")
-        )
+        alertas = queries.alertas()
 
     return render(
         request,
         "agenda/listar_alertas.html",
-        {
-            "alertas": alertas,
-            "modo_demo": modo_demo,
-            "rol": rol,
-        },
+        contexto(request, alertas=alertas, rol=rol),
     )
 
 
@@ -645,20 +532,14 @@ def listar_citas(request):
     - Recepción: ve todas las citas.
     - Veterinario: “Mis citas” -> sólo las suyas.
     """
-    citas = (
-        BloqueAtencion.objects.filter(estado="agendado")
-        .select_related("disponibilidad", "disponibilidad__veterinario", "paciente")
-        .order_by("fecha", "hora_inicio")
+    citas = queries.filtrar_por_veterinario(
+        queries.bloques(estado="agendado"), request
     )
-
-    rol = request.GET.get("rol")
-    if rol == "VETERINARIO" and request.user.is_authenticated:
-        citas = citas.filter(disponibilidad__veterinario=request.user)
 
     return render(
         request,
         "agenda/listar_citas.html",
-        {"citas": citas, "modo_demo": es_modo_demo(request), "rol": rol},
+        contexto(request, citas=citas, rol=request.GET.get("rol")),
     )
 
 
@@ -672,20 +553,14 @@ def gestionar_disponibilidad(request):
     - Recepción: puede ver todos los bloques.
     - Veterinario: sólo ve sus propios bloques.
     """
-    bloques = (
-        BloqueAtencion.objects.all()
-        .select_related("disponibilidad", "disponibilidad__veterinario")
-        .order_by("fecha", "hora_inicio")
+    bloques = queries.filtrar_por_veterinario(
+        queries.bloques(con_paciente=False), request
     )
-
-    rol = request.GET.get("rol")
-    if rol == "VETERINARIO" and request.user.is_authenticated:
-        bloques = bloques.filter(disponibilidad__veterinario=request.user)
 
     return render(
         request,
         "agenda/gestionar_disponibilidad.html",
-        {"bloques": bloques, "modo_demo": es_modo_demo(request), "rol": rol},
+        contexto(request, bloques=bloques, rol=request.GET.get("rol")),
     )
 
 
@@ -697,30 +572,15 @@ def bloquear_bloque(request, bloque_id):
     HU007 / HU011 – Bloquear un bloque de atención
     + genera alerta HU005.
     """
-    if es_modo_demo(request):
-        messages.error(request, "No se pueden modificar bloques en modo demostración.")
-        return redirect("agenda:login")
-
-    bloque = get_object_or_404(
-        BloqueAtencion.objects.select_related("disponibilidad", "disponibilidad__veterinario"),
-        id=bloque_id
+    rechazo = rechazar_modo_demo(
+        request, "No se pueden modificar bloques en modo demostración."
     )
+    if rechazo:
+        return rechazo
 
-    try:
-        bloque.bloquear()
-    except Exception:
-        bloque.estado = "bloqueado"
-        bloque.save()
+    bloque = get_object_or_404(queries.bloque_con_veterinario(bloque_id))
 
-    # ✅ Crear alerta real
-    try:
-        crear_alerta_desde_bloque(
-            bloque,
-            tipo="bloqueado",
-            motivo_extra="Bloqueado por veterinario."
-        )
-    except Exception:
-        pass
+    services.bloquear_bloque(bloque, motivo_extra="Bloqueado por veterinario.")
 
     messages.success(request, "El bloque fue bloqueado correctamente.")
     return redirect("agenda:gestionar_disponibilidad")
@@ -733,13 +593,15 @@ def liberar_bloque(request, bloque_id):
     """
     HU007 / HU012 – Liberar un bloque de atención.
     """
-    if es_modo_demo(request):
-        messages.error(request, "No se pueden modificar bloques en modo demostración.")
-        return redirect("agenda:login")
+    rechazo = rechazar_modo_demo(
+        request, "No se pueden modificar bloques en modo demostración."
+    )
+    if rechazo:
+        return rechazo
 
     bloque = get_object_or_404(BloqueAtencion, id=bloque_id)
 
-    if bloque.estado in ("bloqueado", "cancelado"):
+    if bloque.estado in queries.ESTADOS_AFECTADOS:
         bloque.estado = "disponible"
         bloque.save()
         messages.success(request, "El bloque fue marcado nuevamente como disponible.")
@@ -759,9 +621,11 @@ def modificar_disponibilidad(request):
     """
     HU012 – Cambio de disponibilidad (agregar / quitar bloques).
     """
-    if es_modo_demo(request):
-        messages.error(request, "No se puede modificar disponibilidad en modo demostración.")
-        return redirect("agenda:login")
+    rechazo = rechazar_modo_demo(
+        request, "No se puede modificar disponibilidad en modo demostración."
+    )
+    if rechazo:
+        return rechazo
 
     if not request.user.is_authenticated:
         messages.error(request, "Debe iniciar sesión como veterinario.")
@@ -769,11 +633,10 @@ def modificar_disponibilidad(request):
 
     usuario = request.user
 
-    hoy = timezone.localdate()
-    bloques = (
-        BloqueAtencion.objects.filter(disponibilidad__veterinario=usuario, fecha__gte=hoy)
-        .select_related("disponibilidad")
-        .order_by("fecha", "hora_inicio")
+    bloques = queries.bloques(
+        con_paciente=False,
+        disponibilidad__veterinario=usuario,
+        fecha__gte=timezone.localdate(),
     )
 
     if request.method == "POST":
@@ -782,23 +645,7 @@ def modificar_disponibilidad(request):
         if accion == "agregar":
             form = DisponibilidadForm(request.POST)
             if form.is_valid():
-                disp = DisponibilidadVeterinario.objects.create(
-                    veterinario=usuario,
-                    fecha=form.cleaned_data["fecha"],
-                    hora_inicio=form.cleaned_data["hora_inicio"],
-                    hora_fin=form.cleaned_data["hora_fin"],
-                    duracion_bloque=form.cleaned_data["duracion_bloque"],
-                    disponible=True,
-                )
-
-                for bloque_data in disp.generar_bloques():
-                    BloqueAtencion.objects.create(
-                        disponibilidad=disp,
-                        fecha=disp.fecha,
-                        hora_inicio=bloque_data["hora_inicio"],
-                        hora_fin=bloque_data["hora_fin"],
-                        estado="disponible",
-                    )
+                services.crear_disponibilidad_desde_form(form, veterinario=usuario)
 
                 messages.success(
                     request,
@@ -809,27 +656,16 @@ def modificar_disponibilidad(request):
         elif accion == "quitar":
             ids = request.POST.getlist("bloques_seleccionados")
             if ids:
-                qs = BloqueAtencion.objects.filter(
+                seleccionados = BloqueAtencion.objects.filter(
                     id__in=ids,
                     disponibilidad__veterinario=usuario,
                 )
 
-                for bloque in qs:
-                    try:
-                        bloque.bloquear()
-                    except Exception:
-                        bloque.estado = "bloqueado"
-                        bloque.save()
-
-                    # ✅ Generar alerta cuando el veterinario bloquea desde HU012 también
-                    try:
-                        crear_alerta_desde_bloque(
-                            bloque,
-                            tipo="bloqueado",
-                            motivo_extra="Bloqueado desde modificación de disponibilidad."
-                        )
-                    except Exception:
-                        pass
+                for bloque in seleccionados:
+                    services.bloquear_bloque(
+                        bloque,
+                        motivo_extra="Bloqueado desde modificación de disponibilidad.",
+                    )
 
                 messages.success(
                     request,
@@ -846,11 +682,7 @@ def modificar_disponibilidad(request):
     return render(
         request,
         "agenda/modificar_disponibilidad.html",
-        {
-            "form": form,
-            "bloques": bloques,
-            "modo_demo": es_modo_demo(request),
-        },
+        contexto(request, form=form, bloques=bloques),
     )
 
 
@@ -867,25 +699,15 @@ def replanificar_horarios(request):
 
     rol = request.GET.get("rol", "RECEPCIONISTA")
 
-    if es_modo_demo(request):
-        crear_disponibilidad_demo()
-        asignar_citas_por_paciente()
+    preparar_datos_demo(request)
 
-    bloques_afectados = (
-        BloqueAtencion.objects.filter(
-            paciente__isnull=False,
-            estado__in=["cancelado", "bloqueado"],
-        )
-        .select_related("disponibilidad", "disponibilidad__veterinario", "paciente")
-        .order_by("fecha", "hora_inicio")
+    bloques_afectados = queries.bloques(
+        paciente__isnull=False,
+        estado__in=queries.ESTADOS_AFECTADOS,
     )
 
     return render(
         request,
         "agenda/replanificar_horarios.html",
-        {
-            "bloques_afectados": bloques_afectados,
-            "rol": rol,
-            "modo_demo": es_modo_demo(request),
-        },
+        contexto(request, bloques_afectados=bloques_afectados, rol=rol),
     )

@@ -1,6 +1,9 @@
 # pacientes/forms.py
 from django import forms
 from django.core.exceptions import ValidationError
+
+from core.forms import validar_unico
+
 from .models import Paciente
 import re
 
@@ -75,11 +78,11 @@ class PacienteForm(forms.ModelForm):
 
         rut_formateado = f"{cuerpo_fmt}-{dv_ingresado}"
 
-        qs = Paciente.objects.filter(rut_dueno__iexact=rut_formateado)
-        if self.instance.pk:
-            qs = qs.exclude(pk=self.instance.pk)
-        if qs.exists():
-            raise ValidationError("Ya existe un paciente registrado con este RUT.")
+        validar_unico(
+            self,
+            "Ya existe un paciente registrado con este RUT.",
+            rut_dueno__iexact=rut_formateado,
+        )
 
         return rut_formateado
 
@@ -99,11 +102,11 @@ class PacienteForm(forms.ModelForm):
         if not email:
             raise ValidationError("Debe ingresar el correo del dueño.")
 
-        qs = Paciente.objects.filter(dueno_email__iexact=email)
-        if self.instance.pk:
-            qs = qs.exclude(pk=self.instance.pk)
-        if qs.exists():
-            raise ValidationError("Este correo ya está registrado para otro paciente.")
+        validar_unico(
+            self,
+            "Este correo ya está registrado para otro paciente.",
+            dueno_email__iexact=email,
+        )
 
         return email
 
@@ -119,11 +122,11 @@ class PacienteForm(forms.ModelForm):
         if not re.match(patron, telefono):
             raise ValidationError("El teléfono debe tener el formato: +56 9 12345678 (8 dígitos).")
 
-        qs = Paciente.objects.filter(dueno_telefono=telefono)
-        if self.instance.pk:
-            qs = qs.exclude(pk=self.instance.pk)
-        if qs.exists():
-            raise ValidationError("Este número de teléfono ya está registrado para otro paciente.")
+        validar_unico(
+            self,
+            "Este número de teléfono ya está registrado para otro paciente.",
+            dueno_telefono=telefono,
+        )
 
         return telefono
 
